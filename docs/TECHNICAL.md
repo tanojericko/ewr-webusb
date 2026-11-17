@@ -130,8 +130,9 @@ The site runs as a static-assets Cloudflare Worker connected to the GitHub repo 
 
 1. Cloudflare dashboard → *Workers & Pages* → *Create* → import the GitHub repo.
 2. Build command `npm run build`, deploy command `npx wrangler deploy`, root directory `/`.
-3. Link previews use absolute URLs on `https://ewr-webusb.tanojericko.workers.dev`. To use another address
-   (a custom domain), set the build variable `SITE_URL`. Node comes from `.node-version`.
+3. Build variable `SITE_URL` = the site's address (now `https://ewr-webusb.tanojericko.workers.dev`), so link
+   previews get absolute URLs. Without it they stay relative and most apps show no image. Change it when moving
+   to a custom domain. Node comes from `.node-version`.
 4. Every push to `main` deploys; other branches (such as the database sync pull requests) get preview URLs.
 
 `_headers` caches the hashed JS, CSS and database for a year, images for a day, and makes browsers recheck
