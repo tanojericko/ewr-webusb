@@ -657,10 +657,11 @@ export function modelNames(db) { return Object.keys(db.models || db).filter((k) 
 
 // Best database match for a device ID / product string such as
 // "MFG:EPSON;CMD:...;MDL:L3210 Series;..." or "L3210 Series".
+// `db` may also be a plain array of model names (the split database's index).
 export function matchModel(db, text) {
   if (!text) return null;
   const mdl = (/MDL:([^;]+)/i.exec(text)?.[1] || text).toUpperCase().replace(/\s+SERIES\b/, '').replace(/^EPSON\s+/, '').trim();
-  const names = modelNames(db);
+  const names = Array.isArray(db) ? db : modelNames(db);
   const norm = (s) => s.toUpperCase().replace(/[\s-]+/g, '');
   const exact = names.find((n) => norm(n) === norm(mdl));
   if (exact) return exact;

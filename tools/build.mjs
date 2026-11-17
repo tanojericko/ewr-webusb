@@ -1,7 +1,7 @@
 // Builds the hostable site into dist/.
 //
 //   npm run build            full site
-//   npm run db               only check and minify the database (dist/data/)
+//   npm run db               only check and split the database (dist/data/)
 //
 // Source files stay readable; everything in dist/ is generated. Only index.html, css/, js/,
 // img/ and data/ are published: tools/, docs/ and start.cmd never are.
@@ -25,11 +25,14 @@ const hash = (buf) => createHash('sha256').update(buf).digest('hex').slice(0, 10
 const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
 const sizes = [];
 
-function emit(rel, buf) {
+let modelFiles = null;
+
+// quiet: written but left out of the size table (the 1,450 model files get one summary line instead).
+function emit(rel, buf, quiet = false) {
   const file = join(OUT, rel);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, buf);
-  sizes.push([rel, buf.length, gzipSync(buf, { level: 9 }).length, brotliCompressSync(buf).length]);
+  if (!quiet) sizes.push([rel, buf.length, gzipSync(buf, { level: 9 }).length, brotliCompressSync(buf).length]);
 }
 
 function hashedName(dir, base, ext, buf) {
@@ -38,6 +41,11 @@ function hashedName(dir, base, ext, buf) {
 
 // ------------------------------------------------------------------ database
 
+// Splits the database so the page only downloads what it needs: a small index of model names at start-up
+// (data/index.<hash>.json, preloaded), then one file per model when it's picked or detected
+// (data/m-<hash>/<n>.json, n = position in the index). Each model file is already merged with its
+// shared spec and carries its own name, which the app checks. A database change gives every file a new
+// name, so cached copies are never mixed with new ones.
 function buildDatabase() {
   const { db, count, problems } = checkDatabaseText(readFileSync(src('data/database.json'), 'utf8'));
   if (problems.length) {
@@ -47,10 +55,22 @@ ${formatProblems(problems)}
 Nothing was built. Fix data/database.json and run again.`);
     process.exit(1);
   }
-  const buf = Buffer.from(JSON.stringify(db));
-  const rel = hashedName('data', 'database', 'json', buf);
-  emit(rel, buf);
-  console.log(`Database OK: ${count} models, schema ${db.schema_version}.`);
+  const names = Object.keys(db.models);
+  const files = names.map((name) => {
+    const raw = db.models[name];
+    const m = { name, ...(raw.spec ? db.specs[raw.spec] : {}), ...raw };
+    delete m.spec;
+    m.name = name;
+    return Buffer.from(JSON.stringify(m));
+  });
+  const dir = `m-${hash(Buffer.concat(files))}`;
+  let total = 0;
+  files.forEach((buf, i) => { emit(`data/${dir}/${i}.json`, buf, true); total += buf.length; });
+  const index = Buffer.from(JSON.stringify({ schema_version: db.schema_version, base: `${dir}/`, models: names }));
+  const rel = hashedName('data', 'index', 'json', index);
+  emit(rel, index);
+  modelFiles = { dir, count: files.length, total, example: names.indexOf('L3210') };
+  console.log(`Database OK: ${count} models, schema ${db.schema_version}. Split into an index and ${files.length} model files.`);
   return rel;
 }
 
@@ -106,5 +126,13 @@ for (const [rel, raw, gz, br] of sizes) {
   console.log(`${rel.padEnd(36)} ${kb(raw).padStart(10)} ${kb(gz).padStart(10)} ${kb(br).padStart(10)}`);
   t = [t[0] + raw, t[1] + gz, t[2] + br];
 }
-console.log(`${'total'.padEnd(36)} ${kb(t[0]).padStart(10)} ${kb(t[1]).padStart(10)} ${kb(t[2]).padStart(10)}`);
+console.log(`${'total (first visit, before a model)'.padEnd(36)} ${kb(t[0]).padStart(10)} ${kb(t[1]).padStart(10)} ${kb(t[2]).padStart(10)}`);
+if (modelFiles) {
+  console.log(`
+${modelFiles.count} model files in data/${modelFiles.dir}/: ${kb(modelFiles.total)} in all, ${kb(modelFiles.total / modelFiles.count)} on average`);
+  if (modelFiles.example >= 0) {
+    const buf = readFileSync(join(OUT, 'data', modelFiles.dir, `${modelFiles.example}.json`));
+    console.log(`L3210 (${modelFiles.example}.json): ${kb(buf.length)} raw, ${kb(brotliCompressSync(buf).length)} brotli`);
+  }
+}
 if (!SITE_URL && !DB_ONLY) console.log('\nSITE_URL not set: link-preview URLs stay relative.');

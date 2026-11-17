@@ -99,17 +99,21 @@ press *Copy log* (with *USB trace* on) and open an issue.
 
 - checks `data/database.json` (valid JSON, `schema_version` 4, at least 1,000 models, every `spec` exists,
   every model has a read key, pad addresses and reset values in range) and stops without building if any check fails
-- minifies it (4.2 MB → 1.0 MB, about 23 KB with Brotli)
+- splits it: a small index of model names (`data/index.<hash>.json`, about 2 KB with Brotli) that the page
+  preloads, plus one file per model (`data/m-<hash>/<n>.json`, about 1 KB each, already merged with its shared
+  spec). The page loads a model's file only when it's picked or detected from the printer's USB name, and
+  refuses a file whose `name` isn't the model it asked for. The unbuilt source still loads the whole
+  `data/database.json`, and both give the app identical model data
 - bundles and minifies `js/` into one file and minifies `css/style.css`
 - gives those files content-hashed names and writes them into `index.html`, including the database preload tag
 - copies `img/`, `LICENSE`, `NOTICE` and the Cloudflare `_headers` file (`tools/cloudflare/_headers`)
 
-Only `index.html`, `css/`, `js/`, `img/` and `data/` end up in `dist/`. A first visit transfers about 55 KB
-(4.4 MB from the unbuilt source). `npm run db` runs only the database check and minify.
+Only `index.html`, `css/`, `js/`, `img/` and `data/` end up in `dist/`. A first visit plus one model's data
+transfers about 35–45 KB (4.4 MB from the unbuilt source). `npm run db` runs only the database check and split.
 `npm run preview` serves `dist/` with compression on <http://localhost:8080>.
 
 To update the printer database, replace `data/database.json` (pretty-printed is fine) and push. The build
-minifies it and gives it a new hashed name, so visitors get the new copy straight away.
+splits it again under new hashed names, so visitors get the new data straight away.
 
 ### Database sync from upstream
 

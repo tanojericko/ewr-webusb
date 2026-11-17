@@ -7,7 +7,12 @@ import { ACTIONS, runMaintenance, routeFor, cleaningLevels } from './ewr-mainten
 
 const $ = (id) => document.getElementById(id);
 const isWindows = /Windows/i.test(navigator.userAgent);
-let db = { models: {} }; // filled from data/database.json; no built-in models
+// The printer database. Built site: db.models fills one model at a time (ensureModel) from the split
+// files listed in the index. Unbuilt source: the whole data/database.json at once. No built-in models.
+let db = { models: {} };
+let allNames = [];      // every selectable model, for the menu and USB name matching
+let modelBase = null;   // split database: URL of the folder with one file per model
+const modelLoads = new Map();
 let device = null;
 let ifaces = [];
 let busy = false;
@@ -237,8 +242,11 @@ function updateMaintenance() {
   $('mt-run').disabled = busy || !device || !lastGood || !r.route || lastGood.iface !== $('iface').value;
 }
 for (const id of ['mt-action', 'mt-level', 'mt-group', 'mt-alt', 'mt-remote']) $(id).addEventListener('change', updateMaintenance);
-$('model').addEventListener('change', () => {
-  const model = resolveModel(db, $('model').value);
+$('model').addEventListener('change', async () => {
+  const name = $('model').value;
+  await ensureModel(name);
+  if ($('model').value !== name) return; // picked something else while this one loaded
+  const model = resolveModel(db, name);
   renderGauges(model, shownValues && model && shownValues.model === model.name ? shownValues.values : null);
   updateResetButton();
 });
@@ -269,23 +277,31 @@ $('clearlog').addEventListener('click', () => { logLines.length = 0; $('log').te
 
 async function loadDatabase() {
   try {
-    // The build gives the file a hashed name and writes it into this preload tag.
+    // The preload tag names the file: data/database.json in the source, the hashed index in the build.
     const url = document.getElementById('db-preload')?.getAttribute('href') || 'data/database.json';
     const r = await fetch(url);
     if (!r.ok) throw new Error(`HTTP ${r.status}`);
-    db = await r.json();
-    $('dbinfo').textContent = `${modelNames(db).length} models in database`;
+    const json = await r.json();
+    if (Array.isArray(json.models)) {
+      // Split database (built site): names only; each model's data loads when it's picked.
+      allNames = json.models;
+      modelBase = new URL(json.base, r.url);
+      db = { models: {} };
+    } else {
+      db = json;
+      allNames = modelNames(db).filter((n) => resolveModel(db, n)?.rkey); // nothing readable without a read key
+    }
+    $('dbinfo').textContent = `${allNames.length} models in database`;
   } catch (e) {
     db = { models: {} };
+    allNames = [];
     $('dbinfo').textContent = 'Printer database not loaded';
     $('detect').textContent = 'The printer database could not be loaded, so no models are available. Check your connection and reload the page.';
     log('error', `Could not load the printer database (${e.message}).`);
   }
   const sel = $('model');
   sel.innerHTML = '<option value="" disabled>Select your printer model…</option>';
-  for (const name of modelNames(db).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) {
-    const m = resolveModel(db, name);
-    if (!m || !m.rkey) continue; // nothing readable without a read key
+  for (const name of [...allNames].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) {
     const opt = document.createElement('option');
     opt.value = name; opt.textContent = name;
     sel.appendChild(opt);
@@ -293,6 +309,33 @@ async function loadDatabase() {
   sel.value = ''; // no default: picked from the printer's USB name on connect, or by hand
   renderGauges(null, null);
   updateResetButton(); // fills the cleaning levels, route text and reset checklist for the model
+}
+
+// Makes sure db.models holds `name`'s data. A no-op for the unbuilt source, where everything is
+// loaded already. Returns false (and says why) when the model's file can't be loaded.
+async function ensureModel(name) {
+  if (!name || db.models[name]) return !!name;
+  const i = allNames.indexOf(name);
+  if (!modelBase || i < 0) return false;
+  if (!modelLoads.has(name)) {
+    modelLoads.set(name, (async () => {
+      const r = await fetch(new URL(`${i}.json`, modelBase));
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const raw = await r.json();
+      // The file must be the model that was asked for: a mix-up here would read or write with another model's addresses.
+      if (raw.name !== name) throw new Error(`file ${i}.json holds "${raw.name}", not "${name}"`);
+      db.models[name] = raw;
+    })());
+  }
+  try {
+    await modelLoads.get(name);
+    return true;
+  } catch (e) {
+    modelLoads.delete(name); // let a later pick try again
+    $('detect').textContent = `Couldn't load the data for ${name}. Check your connection and pick the model again.`;
+    log('error', `Could not load model data for ${name} (${e.message}).`);
+    return false;
+  }
 }
 
 // Placeholder for the interface menu while no printer is connected.
@@ -339,9 +382,10 @@ async function useDevice(d) {
   log('info', `Selected ${d.productName || 'device'} (PID 0x${d.productId.toString(16)}, serial ${d.serialNumber || 'n/a'})`);
   renderInterfaces();
   $('driverhelp').classList.add('hidden');
-  const guess = matchModel(db, d.productName);
+  const guess = matchModel(allNames, d.productName);
   if (guess && [...$('model').options].some((o) => o.value === guess)) {
     $('model').value = guess;
+    await ensureModel(guess);
     $('detect').textContent = `Model picked from the USB product name "${d.productName}": ${guess}. Change it if that's wrong.`;
     renderGauges(resolveModel(db, guess), null);
   } else if (!$('model').value) {
@@ -364,6 +408,7 @@ $('connect').addEventListener('click', async () => {
 $('read').addEventListener('click', async () => {
   if (busy || !device) return;
   const iface = ifaces[Number($('iface').value)];
+  if (!(await ensureModel($('model').value))) return;
   const model = resolveModel(db, $('model').value);
   if (!iface || !model) return;
 
@@ -387,7 +432,7 @@ $('read').addEventListener('click', async () => {
       const id = await transport.deviceId();
       if (id) {
         log('info', `IEEE 1284 device ID: ${id}`);
-        const m = matchModel(db, id);
+        const m = matchModel(allNames, id);
         const mdl = /MDL:([^;]+)/.exec(id)?.[1] || id;
         $('detect').textContent = m
           ? `Printer reports "${mdl}" -> database model ${m}.${m !== model.name ? ` You selected ${model.name}; reading with ${model.name} anyway.` : ''}`
@@ -421,6 +466,7 @@ $('read').addEventListener('click', async () => {
 $('reset').addEventListener('click', async () => {
   if (busy || !device) return;
   const iface = ifaces[Number($('iface').value)];
+  if (!(await ensureModel($('model').value))) return;
   const model = resolveModel(db, $('model').value);
   if (!iface || !model) return;
 
@@ -443,7 +489,7 @@ $('reset').addEventListener('click', async () => {
     let detectedModel = null;
     if (iface.interfaceClass === 0x07) {
       const id = await transport.deviceId();
-      if (id) detectedModel = matchModel(db, id);
+      if (id) detectedModel = matchModel(allNames, id);
       log('info', `Printer identifies as ${detectedModel || 'nothing in the database'}${id ? ` (${/MDL:([^;]+)/.exec(id)?.[1] || id})` : ''}.`);
     }
 
@@ -633,6 +679,7 @@ const MT_LABEL = { 'nozzle-check': 'Nozzle check', 'head-clean': 'Head cleaning'
 $('mt-run').addEventListener('click', async () => {
   if (busy || !device) return;
   const iface = ifaces[Number($('iface').value)];
+  await ensureModel($('model').value);
   const model = resolveModel(db, $('model').value);
   if (!iface) return;
   const req = maintenanceRequest();
