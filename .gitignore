@@ -1,0 +1,28 @@
+# libwdi build output (rebuild steps in tools/windows/README.md)
+tools/libwdi-1.5.1/x64/
+tools/libwdi-1.5.1/Win32/
+tools/libwdi-1.5.1/libwdi/build64.h
+tools/libwdi-1.5.1/libwdi/embedded.h
+tools/libwdi-1.5.1/libwdi/embedder.exe
+*.obj
+*.pdb
+*.iobj
+*.ipdb
+*.ilk
+*.tlog/
+*.lastbuildstate
+
+# future build output
+dist/
+release/
+node_modules/
+
+# OS / editor
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+
+# local test server only, not part of the site
+start.cmd

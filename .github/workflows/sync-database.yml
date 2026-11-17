@@ -1,0 +1,49 @@
+# Checks upstream RxNaison/Epson-Waste-Reset once a day. When its database.json changed, opens (or
+# updates) a pull request with the new file and a summary. Nothing deploys until someone merges it.
+#
+# Needs: Settings → Actions → General → Workflow permissions →
+#        "Allow GitHub Actions to create and approve pull requests".
+
+name: Sync printer database
+
+on:
+  schedule:
+    - cron: '17 3 * * *' # daily, 03:17 UTC
+  workflow_dispatch:     # "Run workflow" button for a manual check
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: sync-database
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+
+      - name: Download and check upstream database
+        id: sync
+        run: node tools/sync-database.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Open or update the pull request
+        if: steps.sync.outputs.changed == 'true'
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: sync/upstream-database
+          delete-branch: true
+          add-paths: data/database.json
+          commit-message: ${{ steps.sync.outputs.title }}
+          title: ${{ steps.sync.outputs.title }}
+          body-path: ${{ steps.sync.outputs.body_path }}
+          draft: ${{ steps.sync.outputs.ok != 'true' }}
+          labels: database

@@ -1,0 +1,16 @@
+EWR WebUSB
+Copyright 2026 Jericko James Tano
+
+This product is a JavaScript/WebUSB port of Epson-Waste-Reset
+(https://github.com/RxNaison/Epson-Waste-Reset), Copyright 2026 RxNaison,
+licensed under the Apache License, Version 2.0.
+
+Ported from Epson-Waste-Reset:
+  - js/ewr-core.js, js/ewr-reset.js, js/ewr-maintenance.js
+    (rewritten from the C++ sources named in each file's header)
+  - data/database.json (upstream printer database, v1.6.0)
+
+tools/windows/wdi-simple.exe is built from libwdi 1.5.1
+(https://github.com/pbatard/libwdi), Copyright Pete Batard and contributors,
+licensed under the GNU LGPL v3. Its source, with the local edits marked
+"EWR:", is in tools/libwdi-1.5.1 (see COPYING and COPYING-LGPL there).

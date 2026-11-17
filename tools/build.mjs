@@ -1,0 +1,109 @@
+// Builds the hostable site into dist/.
+//
+//   npm run build            full site
+//   npm run db               only check and minify the database (dist/data/)
+//
+// Source files stay readable; everything in dist/ is generated. Only index.html, css/, js/,
+// img/ and data/ are published: tools/, docs/ and start.cmd never are.
+// Set SITE_URL (e.g. https://ewr.example.com) to make the link-preview image URL absolute.
+
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync, rmSync, writeFileSync, copyFileSync, readdirSync } from 'node:fs';
+import { gzipSync, brotliCompressSync } from 'node:zlib';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { checkDatabaseText, formatProblems } from './db-check.mjs';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const OUT = join(ROOT, 'dist');
+const DB_ONLY = process.argv.includes('--db-only');
+const SITE_URL = (process.env.SITE_URL || '').replace(/\/+$/, '');
+
+const src = (p) => join(ROOT, p);
+const hash = (buf) => createHash('sha256').update(buf).digest('hex').slice(0, 10);
+const kb = (n) => `${(n / 1024).toFixed(1)} KB`;
+const sizes = [];
+
+function emit(rel, buf) {
+  const file = join(OUT, rel);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, buf);
+  sizes.push([rel, buf.length, gzipSync(buf, { level: 9 }).length, brotliCompressSync(buf).length]);
+}
+
+function hashedName(dir, base, ext, buf) {
+  return `${dir}/${base}.${hash(buf)}.${ext}`;
+}
+
+// ------------------------------------------------------------------ database
+
+function buildDatabase() {
+  const { db, count, problems } = checkDatabaseText(readFileSync(src('data/database.json'), 'utf8'));
+  if (problems.length) {
+    console.error(`
+Database check failed:
+${formatProblems(problems)}
+Nothing was built. Fix data/database.json and run again.`);
+    process.exit(1);
+  }
+  const buf = Buffer.from(JSON.stringify(db));
+  const rel = hashedName('data', 'database', 'json', buf);
+  emit(rel, buf);
+  console.log(`Database OK: ${count} models, schema ${db.schema_version}.`);
+  return rel;
+}
+
+// ------------------------------------------------------------------ site
+
+async function buildSite(dbRel) {
+  const esbuild = await import('esbuild');
+  const common = { bundle: true, minify: true, write: false, legalComments: 'inline', logLevel: 'warning' };
+
+  const js = await esbuild.build({ ...common, entryPoints: [src('js/app.js')], format: 'esm', target: 'es2020' });
+  const jsBuf = Buffer.from(js.outputFiles[0].contents);
+  const jsRel = hashedName('js', 'app', 'js', jsBuf);
+  emit(jsRel, jsBuf);
+
+  const css = await esbuild.build({ ...common, entryPoints: [src('css/style.css')], loader: { '.css': 'css' } });
+  const cssBuf = Buffer.from(css.outputFiles[0].contents);
+  const cssRel = hashedName('css', 'style', 'css', cssBuf);
+  emit(cssRel, cssBuf);
+
+  // Images keep their names: link previews need a stable banner URL.
+  for (const f of readdirSync(src('img'))) emit(`img/${f}`, readFileSync(src(`img/${f}`)));
+
+  let html = readFileSync(src('index.html'), 'utf8');
+  const swap = (from, to) => {
+    if (!html.includes(from)) throw new Error(`index.html no longer contains ${from}; update tools/build.mjs`);
+    html = html.replaceAll(from, to);
+  };
+  swap('href="data/database.json"', `href="${dbRel}"`);
+  swap('href="css/style.css"', `href="${cssRel}"`);
+  swap('src="js/app.js"', `src="${jsRel}"`);
+  if (SITE_URL) {
+    swap('content="img/banner-1200x630.png"', `content="${SITE_URL}/img/banner-1200x630.png"`);
+    html = html.replace('<meta property="og:type"', `<meta property="og:url" content="${SITE_URL}/">\n<meta property="og:type"`);
+  }
+  html = html.replace(/<!--[\s\S]*?-->\s*/g, '').replace(/^[ \t]+/gm, '').replace(/\n{2,}/g, '\n');
+  emit('index.html', Buffer.from(html));
+
+  copyFileSync(src('tools/cloudflare/_headers'), join(OUT, '_headers'));
+  // Apache-2.0 asks for the license and NOTICE to travel with the code.
+  copyFileSync(src('LICENSE'), join(OUT, 'LICENSE.txt'));
+  copyFileSync(src('NOTICE'), join(OUT, 'NOTICE.txt'));
+}
+
+// ------------------------------------------------------------------ main
+
+rmSync(OUT, { recursive: true, force: true });
+const dbRel = buildDatabase();
+if (!DB_ONLY) await buildSite(dbRel);
+
+console.log('\nFile                                   raw        gzip      brotli');
+let t = [0, 0, 0];
+for (const [rel, raw, gz, br] of sizes) {
+  console.log(`${rel.padEnd(36)} ${kb(raw).padStart(10)} ${kb(gz).padStart(10)} ${kb(br).padStart(10)}`);
+  t = [t[0] + raw, t[1] + gz, t[2] + br];
+}
+console.log(`${'total'.padEnd(36)} ${kb(t[0]).padStart(10)} ${kb(t[1]).padStart(10)} ${kb(t[2]).padStart(10)}`);
+if (!SITE_URL && !DB_ONLY) console.log('\nSITE_URL not set: link-preview image URL stays relative.');
