@@ -5,7 +5,7 @@
 //
 // Source files stay readable; everything in dist/ is generated. Only index.html, css/, js/,
 // img/ and data/ are published: tools/, docs/ and start.cmd never are.
-// Set SITE_URL (e.g. https://ewr.example.com) to make the link-preview image URL absolute.
+// Link previews use absolute URLs on SITE_URL (default: the live site). Set SITE_URL to override, e.g. for a new domain.
 
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, rmSync, writeFileSync, copyFileSync, readdirSync } from 'node:fs';
@@ -17,7 +17,7 @@ import { checkDatabaseText, formatProblems } from './db-check.mjs';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'dist');
 const DB_ONLY = process.argv.includes('--db-only');
-const SITE_URL = (process.env.SITE_URL || '').replace(/\/+$/, '');
+const SITE_URL = (process.env.SITE_URL || 'https://ewr-webusb.tanojericko.workers.dev').replace(/\/+$/, '');
 
 const src = (p) => join(ROOT, p);
 const hash = (buf) => createHash('sha256').update(buf).digest('hex').slice(0, 10);
@@ -106,4 +106,3 @@ for (const [rel, raw, gz, br] of sizes) {
   t = [t[0] + raw, t[1] + gz, t[2] + br];
 }
 console.log(`${'total'.padEnd(36)} ${kb(t[0]).padStart(10)} ${kb(t[1]).padStart(10)} ${kb(t[2]).padStart(10)}`);
-if (!SITE_URL && !DB_ONLY) console.log('\nSITE_URL not set: link-preview image URL stays relative.');

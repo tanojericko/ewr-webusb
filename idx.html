@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EWR WebUSB</title>
+<meta name="description" content="Free tool to read and reset Epson waste ink pad counters in your browser over USB. No download, no license key. Works in Chrome, Edge and Opera.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="EWR WebUSB">
+<meta property="og:title" content="EWR WebUSB: Epson waste ink pad reset in your browser">
+<meta property="og:description" content="Read and reset Epson waste ink pad counters over USB, right in Chrome, Edge or Opera. Free, no download, no license key.">
+<meta property="og:image" content="img/banner-1200x630.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:alt" content="EWR WebUSB logo with the line: Less downloading. More innovation.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="EWR WebUSB: Epson waste ink pad reset in your browser">
+<meta name="twitter:description" content="Read and reset Epson waste ink pad counters over USB, right in Chrome, Edge or Opera. Free, no download, no license key.">
+<meta name="twitter:image" content="img/banner-1200x630.png">
+<meta name="twitter:image:alt" content="EWR WebUSB logo with the line: Less downloading. More innovation.">
+<link rel="icon" href="img/favicon.svg" type="image/svg+xml">
+<link rel="preload" id="db-preload" href="data/database.ec77f2c517.json" as="fetch" crossorigin="anonymous">
+<link rel="stylesheet" href="css/style.66e4b9bb23.css">
+</head>
+<body>
+<header class="topbar">
+<div class="topbar-in">
+<div class="brand">
+<svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true">
+<rect width="34" height="34" rx="9" fill="var(--accent)"/>
+<path d="M17 7c3.6 4.6 6.5 8.2 6.5 11.6A6.5 6.5 0 0 1 10.5 18.6C10.5 15.2 13.4 11.6 17 7z" fill="var(--accent-text)"/>
+<path d="M14 19.2a3 3 0 0 0 3 3" stroke="var(--accent)" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+</svg>
+<div><div class="title">EWR WebUSB</div><div class="tag">Epson waste-ink pad counter</div></div>
+<span class="beta">Beta</span>
+</div>
+<div class="top-right">
+<span id="conn" class="pill" role="status" aria-live="polite"><span class="p-dot" aria-hidden="true"></span><span class="p-label">No printer</span><span class="p-sub"></span></span>
+<button id="theme" class="icon-btn" title="Toggle light / dark" aria-label="Toggle light or dark theme">
+<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5a6.5 6.5 0 0 1 0 13z" fill="currentColor"/></svg>
+</button>
+</div>
+</div>
+</header>
+<main class="layout">
+<aside class="side">
+<section id="unsupported" class="card hidden" style="padding:0;border:0">
+<div class="note err" style="margin:0"><strong id="unsupported-title">This browser can't talk to USB printers.</strong>
+You can look around, but connecting is turned off.
+<div style="margin-top:8px"><button class="ghost" id="compat-open" type="button">See compatible browsers</button></div></div>
+</section>
+<section class="card">
+<ol class="steps">
+<li id="st-1"><span class="dot">1</span>Connect the printer</li>
+<li id="st-2"><span class="dot">2</span>Check model &amp; interface</li>
+<li id="st-3"><span class="dot">3</span>Read the counters</li>
+<li id="st-4"><span class="dot">4</span>Reset or run maintenance</li>
+</ol>
+</section>
+<section class="card">
+<div class="card-head" style="margin-bottom:12px"><h2>Printer</h2><span id="dbinfo" class="muted" style="font-size:12px"></span></div>
+<div class="device">
+<div class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9V3h12v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M6 14h12v7H6z"/></svg></div>
+<div style="min-width:0"><div id="devname" class="nm"></div><div id="devsub" class="sub"></div></div>
+</div>
+<button id="connect" class="wide">Choose Epson printer…</button>
+<div class="fields" style="margin-top:16px">
+<label class="field">Model <select id="model"></select></label>
+<label class="field">Interface <select id="iface"></select></label>
+</div>
+<div id="detect" class="muted" style="margin-top:10px;font-size:13px"></div>
+<details id="ifacewrap" class="hidden" style="margin-top:12px">
+<summary>USB interfaces</summary>
+<div id="ifaces" class="tablewrap"></div>
+</details>
+<div id="driverhelp" class="hidden"></div>
+</section>
+</aside>
+<div class="content">
+<section class="card">
+<div class="card-head">
+<div><h2>Waste ink pads</h2><p id="hero-sub" class="muted">Read the printer to see how full its pads are.</p></div>
+<div class="row hero-actions"><span id="progress" class="progress"></span><button id="read" disabled>Read printer</button></div>
+</div>
+<div id="gauges" class="gauges"></div>
+<div id="pad-alert"></div>
+</section>
+<div class="grid2">
+<section class="card">
+<div class="card-head"><h2>Status</h2></div>
+<div id="status-tiles"><div class="placeholder">Not read yet.</div></div>
+</section>
+<section class="card">
+<div class="card-head"><h2>Ink levels</h2></div>
+<div id="inks"><div class="placeholder">Not read yet.</div></div>
+</section>
+</div>
+<section id="results" class="card"></section>
+<div class="grid2">
+<section class="card action-card">
+<div class="action-head">
+<div class="ic red"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></div>
+<h2>Reset waste pad counters</h2>
+</div>
+<p class="card-desc" style="margin:0 0 14px">Writes the database's reset values, confirms every write with the printer, then reads everything back.
+Read the printer first. You'll see the exact bytes and confirm before anything is written.</p>
+<ul id="reset-checks" class="checks" aria-label="Before resetting"></ul>
+<p class="pad-reminder">Resetting doesn't clean the pads. Replace them or fit a waste-ink tank.</p>
+<div class="row action-row">
+<span id="resetprogress" class="progress"></span>
+<button id="reset" class="danger-outline" disabled>Reset waste pads…</button>
+</div>
+<div id="resetresults"></div>
+</section>
+<section class="card action-card">
+<div class="action-head">
+<div class="ic blue"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg></div>
+<h2>Maintenance</h2>
+</div>
+<p class="card-desc" style="margin:0 0 14px">Nozzle check and cleanings, like the printer's own buttons. No EEPROM writes, but cleaning ink ends up in the pads.</p>
+<div class="mt-fields">
+<label class="field">Action <select id="mt-action">
+<option value="nozzle-check">Nozzle check (prints a page)</option>
+<option value="head-clean" selected>Head cleaning</option>
+<option value="power-clean">Power cleaning (ink charge)</option>
+</select></label>
+<label class="field" id="mt-level-row">Level <select id="mt-level"></select></label>
+<label class="field" id="mt-group-row">Nozzles <select id="mt-group">
+<option value="all">All</option><option value="black">Black only</option><option value="color">Color only</option>
+</select></label>
+</div>
+<div class="row" style="margin-top:10px">
+<label class="chk hidden" id="mt-alt-row"><input type="checkbox" id="mt-alt"> Alternate pattern</label>
+<label class="chk" id="mt-remote-row" title="Use the ESC/P2 print-data cleaning even where the database lists the printer's own maintenance command, for a printer that refuses that one."><input type="checkbox" id="mt-remote"> Send as print data</label>
+</div>
+<div id="mt-route" class="route"></div>
+<div class="row action-row">
+<span id="mt-progress" class="progress"></span>
+<button class="secondary hidden" id="mt-stop">Stop watching</button>
+<button id="mt-run" disabled>Run…</button>
+</div>
+<div id="mt-results"></div>
+</section>
+</div>
+<section class="card">
+<div class="card-head" style="margin-bottom:10px">
+<h2>Log</h2>
+<div class="row" style="gap:8px">
+<label class="chk"><input type="checkbox" id="trace" checked> USB trace</label>
+<button class="ghost" id="copylog">Copy</button>
+<button class="ghost" id="clearlog">Clear</button>
+</div>
+</div>
+<div id="log"></div>
+</section>
+</div>
+</main>
+<dialog id="dlg">
+<form method="dialog">
+<h2 id="dlg-title"></h2>
+<div id="dlg-body"></div>
+<label class="chk hidden" id="dlg-checkrow" style="margin-top:14px"><input type="checkbox" id="dlg-check"> <span id="dlg-checktext"></span></label>
+<div class="row" style="justify-content:flex-end;margin-top:18px">
+<button class="secondary" value="cancel" id="dlg-cancel">Cancel</button>
+<button value="ok" id="dlg-ok"></button>
+</div>
+</form>
+</dialog>
+<dialog id="compat" aria-labelledby="compat-title">
+<form method="dialog">
+<h2 id="compat-title"></h2>
+<p id="compat-why" class="compat-why"></p>
+<div id="compat-fix"></div>
+<div id="compat-browsers">
+<h3>Works in</h3>
+<div class="browsers">
+<a class="browser" href="https://www.google.com/chrome/" target="_blank" rel="noopener"><img src="img/chrome.svg" alt="" loading="lazy" width="44" height="44"><span><b>Google Chrome</b><small>61 or newer</small></span></a>
+<a class="browser" href="https://www.microsoft.com/edge" target="_blank" rel="noopener"><img src="img/edge.svg" alt="" loading="lazy" width="44" height="44"><span><b>Microsoft Edge</b><small>79 or newer</small></span></a>
+<a class="browser" href="https://www.opera.com/" target="_blank" rel="noopener"><img src="img/opera.svg" alt="" loading="lazy" width="44" height="44"><span><b>Opera</b><small>48 or newer</small></span></a>
+</div>
+<p class="muted compat-foot">On Windows, macOS, Linux, ChromeOS or Android. Not on iPhone or iPad: every browser there is built on Safari, which has no WebUSB.</p>
+</div>
+<div class="row" style="justify-content:flex-end;margin-top:18px">
+<button class="secondary" value="close">Continue without USB</button>
+</div>
+</form>
+</dialog>
+<dialog id="intro" aria-labelledby="intro-title">
+<form method="dialog">
+<h2 id="intro-title" tabindex="-1" autofocus style="outline:none">Before you start</h2>
+<p class="intro-lead">This tool is free and always will be: no license keys, no paid unlock, no subscription.
+If someone charged you for it, you were scammed and should ask for your money back.</p>
+<ul class="risks">
+<li><b>Resetting the counter does not empty or clean the pads.</b> It only sets the number back to zero. The felt pads
+inside the printer are still soaked with ink, and if you keep printing they can overflow and leak ink inside the
+printer and onto your desk. Replace the pads or fit an external waste-ink tank.</li>
+<li><b>A reset writes to the printer's memory.</b> Picking the wrong model, or unplugging the cable or losing power
+while it writes, can leave the printer in an error state that this tool may not be able to undo.</li>
+<li><b>Use at your own risk.</b> This is not an Epson product and is not endorsed by Epson. Changing the counter
+may void your warranty, and there is no warranty on this software either.</li>
+<li><b>Reading is safe.</b> Reading the counters, ink levels and status never writes anything.
+Nothing is written until you confirm a reset or a maintenance run.</li>
+</ul>
+<h3>Before you connect</h3>
+<div class="platforms">
+<div class="platform" data-os="windows">
+<div class="p-head"><b>Windows</b><span class="you">Your device</span></div>
+<p>Takes extra setup. Windows keeps the printer for its own print driver, so the browser can't open it at first.
+Switch it once with our <a href="https://github.com/tanojericko/ewr-webusb/releases/latest/download/ewr-windows-tools.zip">Windows driver tools</a>:
+extract the zip and double-click <code>enable-ewr.cmd</code>. While switched, Windows can't print to that printer
+until you run <code>restore-printing.cmd</code>.</p>
+</div>
+<div class="platform" data-os="android">
+<div class="p-head"><b>Android</b><span class="you">Your device</span></div>
+<p>You need a USB OTG adapter or cable (USB-C or micro-USB to the printer's USB-B port) and a phone that supports OTG.
+Plug the printer in, then press <em>Choose Epson printer</em> and allow access.</p>
+</div>
+<div class="platform" data-os="linux">
+<div class="p-head"><b>Linux</b><span class="you">Your device</span></div>
+<p>The kernel's printer driver holds the printer. Plug the printer in, run <code>sudo rmmod usblp</code>, then refresh
+this page. To undo it, reboot or run <code>sudo modprobe usblp</code>.</p>
+</div>
+<div class="platform" data-os="mac">
+<div class="p-head"><b>macOS, ChromeOS</b><span class="you">Your device</span></div>
+<p>Usually just plug in. On macOS, pause the print queue and quit Epson Status Monitor first.</p>
+</div>
+</div>
+<label class="chk intro-ack"><input type="checkbox" id="intro-ack"> I understand the risks, and that resetting the counter does not replace the pads.</label>
+<div class="row" style="justify-content:flex-end;margin-top:18px">
+<button value="ok" id="intro-ok" disabled>Continue</button>
+</div>
+</form>
+</dialog>
+<footer>Free forever. Reading never writes. Resetting writes only after you confirm, and every byte is checked afterwards.
+<a href="#" id="intro-open">Read the safety notice</a>.<br>
+Protocol logic and printer database ported from <a href="https://github.com/RxNaison/Epson-Waste-Reset">RxNaison/Epson-Waste-Reset</a> (Apache-2.0).</footer>
+<script type="module" src="js/app.8481d04798.js"></script>
+</body>
+</html>
