@@ -85,10 +85,9 @@ async function buildSite(dbRel) {
   const jsRel = hashedName('js', 'app', 'js', jsBuf);
   emit(jsRel, jsBuf);
 
+  // The CSS goes inside index.html: a separate file costs phones an extra round trip before the first paint.
   const css = await esbuild.build({ ...common, entryPoints: [src('css/style.css')], loader: { '.css': 'css' } });
-  const cssBuf = Buffer.from(css.outputFiles[0].contents);
-  const cssRel = hashedName('css', 'style', 'css', cssBuf);
-  emit(cssRel, cssBuf);
+  const cssText = Buffer.from(css.outputFiles[0].contents).toString('utf8').trim();
 
   // Images keep their names: link previews need a stable banner URL.
   for (const f of readdirSync(src('img'))) emit(`img/${f}`, readFileSync(src(`img/${f}`)));
@@ -99,7 +98,7 @@ async function buildSite(dbRel) {
     html = html.replaceAll(from, to);
   };
   swap('href="data/database.json"', `href="${dbRel}"`);
-  swap('href="css/style.css"', `href="${cssRel}"`);
+  swap('<link rel="stylesheet" href="css/style.css">', () => `<style>${cssText}</style>`);
   swap('src="js/app.js"', `src="${jsRel}"`);
   if (SITE_URL) {
     swap('content="img/banner-1200x630.png"', `content="${SITE_URL}/img/banner-1200x630.png"`);

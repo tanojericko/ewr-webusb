@@ -104,11 +104,12 @@ press *Copy log* (with *USB trace* on) and open an issue.
   spec). The page loads a model's file only when it's picked or detected from the printer's USB name, and
   refuses a file whose `name` isn't the model it asked for. The unbuilt source still loads the whole
   `data/database.json`, and both give the app identical model data
-- bundles and minifies `js/` into one file and minifies `css/style.css`
+- bundles and minifies `js/` into one file, and minifies `css/style.css` into a `<style>` tag inside `index.html`
+  (a separate stylesheet costs phones a round trip before the first paint)
 - gives those files content-hashed names and writes them into `index.html`, including the database preload tag
 - copies `img/`, `LICENSE`, `NOTICE` and the Cloudflare `_headers` file (`tools/cloudflare/_headers`)
 
-Only `index.html`, `css/`, `js/`, `img/` and `data/` end up in `dist/`. A first visit plus one model's data
+Only `index.html` (with the CSS), `js/`, `img/` and `data/` end up in `dist/`. A first visit plus one model's data
 transfers about 35–45 KB (4.4 MB from the unbuilt source). `npm run db` runs only the database check and split.
 `npm run preview` serves `dist/` with compression on <http://localhost:8080>.
 
