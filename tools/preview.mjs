@@ -1,4 +1,4 @@
-// Serves dist/ on http://localhost:8080 with Brotli/gzip, close to how Cloudflare Pages serves it.
+// Serves dist/ on http://localhost:8080 with Brotli/gzip, close to how Cloudflare serves it.
 // Run `npm run build` first. Local testing only.
 
 import { createServer } from 'node:http';

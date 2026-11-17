@@ -124,13 +124,15 @@ lets you read a printer with the new data first.
 One-time setup on GitHub: *Settings → Actions → General → Workflow permissions* → tick *Allow GitHub
 Actions to create and approve pull requests*. The script also runs locally: `node tools/sync-database.mjs`.
 
-### Cloudflare Pages
+### Cloudflare
 
-1. Cloudflare dashboard → *Workers & Pages* → *Create* → *Pages* → *Connect to Git*, pick the repo.
-2. Framework preset *None*, build command `npm run build`, build output directory `dist`.
-3. Environment variable `SITE_URL` = the site's address (for example `https://ewr-webusb.pages.dev`), so
+The site runs as a static-assets Cloudflare Worker connected to the GitHub repo (`wrangler.jsonc` serves `dist/`):
+
+1. Cloudflare dashboard → *Workers & Pages* → *Create* → import the GitHub repo.
+2. Build command `npm run build`, deploy command `npx wrangler deploy`, root directory `/`.
+3. Build variable `SITE_URL` = the site's address (for example `https://ewr-webusb.<account>.workers.dev`), so
    link previews get an absolute image URL. Node comes from `.node-version`.
-4. Every push to the production branch deploys; other branches get preview URLs.
+4. Every push to `main` deploys; other branches (such as the database sync pull requests) get preview URLs.
 
 `_headers` caches the hashed JS, CSS and database for a year, images for a day, and makes browsers recheck
 `index.html` on every visit. Cloudflare compresses with Brotli on its own.

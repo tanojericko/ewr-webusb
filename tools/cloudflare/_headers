@@ -1,4 +1,4 @@
-# Cloudflare Pages response headers. Copied into dist/ by tools/build.mjs.
+# Cloudflare response headers. Copied into dist/ by tools/build.mjs.
 
 # Hashed file names change whenever their content does, so they can be cached for good.
 /js/*

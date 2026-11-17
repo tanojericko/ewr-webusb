@@ -1,0 +1,9 @@
+// Cloudflare Workers config: a static site served from dist/ (built by `npm run build`).
+// dist/_headers sets the cache rules. No server code.
+{
+  "name": "ewr-webusb",
+  "compatibility_date": "2026-11-01",
+  "assets": {
+    "directory": "./dist"
+  }
+}
