@@ -220,27 +220,27 @@
     </ul>
     <h3>Before you connect</h3>
     <div class="platforms">
-      <div class="platform" data-os="windows">
-        <div class="p-head"><b>Windows</b><span class="you">Your device</span></div>
+      <details class="platform" name="platform" data-os="windows">
+        <summary class="p-head"><b>Windows</b><span class="you">Your device</span></summary>
         <p>Takes extra setup. Windows keeps the printer for its own print driver, so the browser can't open it at first.
           Switch it once with our <a href="https://github.com/tanojericko/ewr-webusb/releases/latest/download/ewr-windows-tools.zip">Windows driver tools</a>:
           extract the zip and double-click <code>enable-ewr.cmd</code>. While switched, Windows can't print to that printer
           until you run <code>restore-printing.cmd</code>.</p>
-      </div>
-      <div class="platform" data-os="android">
-        <div class="p-head"><b>Android</b><span class="you">Your device</span></div>
+      </details>
+      <details class="platform" name="platform" data-os="android">
+        <summary class="p-head"><b>Android</b><span class="you">Your device</span></summary>
         <p>You need a USB OTG adapter or cable (USB-C or micro-USB to the printer's USB-B port) and a phone that supports OTG.
           Plug the printer in, then press <em>Choose Epson printer</em> and allow access.</p>
-      </div>
-      <div class="platform" data-os="linux">
-        <div class="p-head"><b>Linux</b><span class="you">Your device</span></div>
+      </details>
+      <details class="platform" name="platform" data-os="linux">
+        <summary class="p-head"><b>Linux</b><span class="you">Your device</span></summary>
         <p>The kernel's printer driver holds the printer. Plug the printer in, run <code>sudo rmmod usblp</code>, then refresh
           this page. To undo it, reboot or run <code>sudo modprobe usblp</code>.</p>
-      </div>
-      <div class="platform" data-os="mac">
-        <div class="p-head"><b>macOS, ChromeOS</b><span class="you">Your device</span></div>
+      </details>
+      <details class="platform" name="platform" data-os="mac">
+        <summary class="p-head"><b>macOS, ChromeOS</b><span class="you">Your device</span></summary>
         <p>Usually just plug in. On macOS, pause the print queue and quit Epson Status Monitor first.</p>
-      </div>
+      </details>
     </div>
     <label class="chk intro-ack"><input type="checkbox" id="intro-ack"> I understand the risks, and that resetting the counter does not replace the pads.</label>
     <div class="row" style="justify-content:flex-end;margin-top:18px">

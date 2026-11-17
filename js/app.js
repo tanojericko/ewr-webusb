@@ -843,7 +843,7 @@ function showIntro(required) {
   $('intro-ok').disabled = !introAccepted;
   $('intro-ok').textContent = required ? 'Continue' : 'Close';
   dlg.dataset.required = required ? '1' : '';
-  // Highlight the visitor's platform and list it first.
+  // Highlight the visitor's platform, list it first and open it; the others stay collapsed.
   const ua = navigator.userAgentData?.platform || navigator.userAgent;
   const os = /android/i.test(ua) ? 'android' : /windows/i.test(ua) ? 'windows'
     : /cros|chrome os/i.test(ua) ? 'mac' : /linux|x11/i.test(ua) ? 'linux' : 'mac';
@@ -851,6 +851,7 @@ function showIntro(required) {
     const mine = el.dataset.os === os;
     el.classList.toggle('mine', mine);
     el.style.order = mine ? '-1' : '';
+    el.open = mine;
   });
   if (!dlg.open) dlg.showModal();
 }

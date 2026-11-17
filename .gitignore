@@ -17,6 +17,9 @@ dist/
 release/
 node_modules/
 
+# Windows tools zip: published as a GitHub Release asset, not kept in git
+ewr-windows-tools.zip
+
 # OS / editor
 Thumbs.db
 desktop.ini

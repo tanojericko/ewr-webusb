@@ -232,9 +232,17 @@ dialog label.chk { color: var(--text); }
 .intro-ack input { margin-top: 3px; }
 #intro h3 { margin-top: 16px; }
 .platforms { display: grid; gap: 8px; margin-bottom: 10px; }
-.platform { border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font-size: 13.5px; }
-.platform p { margin: 3px 0 0; color: var(--muted); }
-.p-head { display: flex; align-items: center; gap: 8px; }
+.platform { border: 1px solid var(--line); border-radius: 10px; font-size: 13.5px; }
+.platform p { margin: 0; padding: 0 12px 10px; color: var(--muted); }
+/* Collapsible rows: the visitor's platform opens by itself (showIntro), the rest stay closed. */
+.platform > summary.p-head { list-style: none; display: flex; align-items: center; gap: 8px; padding: 9px 12px;
+  margin: 0; font-size: 13.5px; color: var(--text); }
+.platform > summary.p-head::-webkit-details-marker { display: none; }
+.platform > summary.p-head::after { content: ''; margin-left: auto; width: 7px; height: 7px; flex: none;
+  border-right: 1.6px solid var(--muted); border-bottom: 1.6px solid var(--muted); transform: rotate(45deg) translateY(-2px);
+  transition: transform .15s; }
+.platform[open] > summary.p-head::after { transform: rotate(-135deg) translateY(-2px); }
+.platform > summary.p-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 10px; }
 .you { display: none; font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: .03em; color: var(--accent);
   background: var(--accent-soft); padding: 1px 8px; border-radius: 99px; }
 .platform.mine { border-color: var(--accent); background: var(--accent-soft); }
