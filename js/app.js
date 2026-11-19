@@ -301,7 +301,7 @@ async function loadDatabase() {
   }
   const sel = $('model');
   sel.innerHTML = '<option value="" disabled>Select your printer model…</option>';
-  for (const name of [...allNames].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))) {
+  for (const name of allNames.toSorted((a, b) => a.localeCompare(b, undefined, { numeric: true }))) {
     const opt = document.createElement('option');
     opt.value = name; opt.textContent = name;
     sel.appendChild(opt);

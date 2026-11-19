@@ -133,7 +133,7 @@ export class WebUsbTransport {
         if (r.status === 'ok' && r.data.byteLength > 2) {
           const b = new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength);
           const start = b[0] < 0x20 ? 2 : 0; // 2-byte big-endian length prefix
-          return String.fromCharCode(...b.slice(start)).replace(/\0+$/, '');
+          return new TextDecoder().decode(b.subarray(start)).replace(/\0+$/, '');
         }
       } catch (e) {
         this.log('trace', `GET_DEVICE_ID with wIndex 0x${index.toString(16)} failed: ${e.message}`);

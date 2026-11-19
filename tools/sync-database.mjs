@@ -43,7 +43,7 @@ function resolvedModels(db) {
 
 function nameList(names, max = 40) {
   if (!names.length) return '_none_';
-  const sorted = [...names].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  const sorted = names.toSorted((a, b) => a.localeCompare(b, undefined, { numeric: true }));
   return sorted.slice(0, max).map((n) => `\`${n}\``).join(', ') + (sorted.length > max ? `, … and ${sorted.length - max} more` : '');
 }
 
