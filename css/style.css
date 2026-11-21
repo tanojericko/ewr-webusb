@@ -1,7 +1,7 @@
 :root {
   --bg: #f2f4f7; --panel: #ffffff; --panel-2: #f7f8fa; --text: #13161b; --muted: #5f6b7a; --line: #e2e6ec;
   --accent: #3157e0; --accent-text: #ffffff; --accent-soft: rgba(49, 87, 224, .10);
-  --ok: #1d8a4b; --ok-soft: rgba(29, 138, 75, .12); --warn: #c06f00; --warn-soft: rgba(192, 111, 0, .12);
+  --ok: #147038; --ok-soft: rgba(20, 112, 56, .12); --warn: #8f5200; --warn-soft: rgba(143, 82, 0, .12);
   --err: #c62828; --err-soft: rgba(198, 40, 40, .10);
   --track: #e6e9ee; --code: #f1f3f6; --ink-black: #23262b; --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 2px 8px rgba(16, 24, 40, .04);
   --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
