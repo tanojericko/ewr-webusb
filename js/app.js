@@ -65,8 +65,14 @@ function updateChrome() {
     const li = $(`st-${i + 1}`);
     li.classList.toggle('done', d);
     li.classList.toggle('active', i === active);
+    if (i === active) li.setAttribute('aria-current', 'step'); else li.removeAttribute('aria-current');
   });
 }
+
+// On narrow screens the steps dock to the bottom of the screen; pad the page by their height
+// (it changes when labels wrap) so the footer never hides behind them.
+new ResizeObserver(([e]) => document.documentElement.style.setProperty('--steps-h', `${e.borderBoxSize[0].blockSize}px`))
+  .observe(document.querySelector('.steps-card'));
 
 // Theme: follows the OS unless the viewer picked one.
 (function initTheme() {

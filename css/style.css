@@ -13,7 +13,7 @@
     --accent: #7c9bff; --accent-text: #0a1020; --accent-soft: rgba(124, 155, 255, .14);
     --ok: #4fd18b; --ok-soft: rgba(79, 209, 139, .14); --warn: #f0ad4e; --warn-soft: rgba(240, 173, 78, .14);
     --err: #ff7a70; --err-soft: rgba(255, 122, 112, .14);
-    --track: #262c36; --code: #11151b; --ink-black: #3a3f47; --shadow: none;
+    --track: #262c36; --code: #11151b; --ink-black: #3a3f47; --shadow: none; --float-shadow: .55;
     color-scheme: dark;
   }
 }
@@ -22,7 +22,7 @@
   --accent: #7c9bff; --accent-text: #0a1020; --accent-soft: rgba(124, 155, 255, .14);
   --ok: #4fd18b; --ok-soft: rgba(79, 209, 139, .14); --warn: #f0ad4e; --warn-soft: rgba(240, 173, 78, .14);
   --err: #ff7a70; --err-soft: rgba(255, 122, 112, .14);
-  --track: #262c36; --code: #11151b; --ink-black: #3a3f47; --shadow: none;
+  --track: #262c36; --code: #11151b; --ink-black: #3a3f47; --shadow: none; --float-shadow: .55;
   color-scheme: dark;
 }
 
@@ -260,10 +260,17 @@ dialog label.chk { color: var(--text); }
 @media (max-width: 460px) { .browsers { grid-template-columns: minmax(0, 1fr); } .browser { flex-direction: row; text-align: left; } }
 /* ---------- narrow screens */
 @media (max-width: 1020px) {
-  /* Steps become a compact progress row. */
+  /* Single column: the steps float above the bottom of the screen as a full progress row,
+     and the page gets matching bottom padding (--steps-h, set in app.js) so nothing hides behind it. */
+  .steps-card { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 6;
+    max-width: 720px; margin: 0 auto; padding: 8px 10px; border-radius: 18px;
+    background: var(--panel-2); border-color: color-mix(in srgb, var(--accent) 22%, var(--line));
+    box-shadow: 0 8px 28px rgba(0, 0, 0, var(--float-shadow, .18)), 0 2px 6px rgba(0, 0, 0, .08); }
+  body { padding-bottom: calc(var(--steps-h, 72px) + 24px + env(safe-area-inset-bottom)); }
   .steps { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
   .steps li { flex-direction: column; gap: 5px; text-align: center; font-size: 12px; line-height: 1.25; padding: 2px; }
 }
+
 @media (max-width: 560px) {
   .layout { padding-top: 14px; gap: 12px; } .side, .content, .grid2 { gap: 12px; }
   .card { padding: 15px; }
