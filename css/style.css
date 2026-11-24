@@ -47,7 +47,7 @@ code, .mono { font-family: var(--mono); font-size: 13px; }
 .top-right { display: flex; align-items: center; gap: 8px; }
 /* Connection chip: neutral outline with a hollow ring when there's no printer; otherwise filled
    with the state colour (blue connected, green ready, amber working) and a matching icon. */
-.pill { --sc: var(--muted); display: inline-flex; align-items: center; height: 34px; padding: 0 13px 0 11px; gap: 8px; border-radius: 99px;
+.pill { --sc: var(--muted); display: inline-flex; align-items: center; height: 34px; padding: 0 13px 0 11px; gap: 8px; border-radius: 9px;
   font-size: 13px; white-space: nowrap; max-width: min(46vw, 320px); min-width: 0;
   border: 1px solid var(--line); background: var(--panel); color: var(--text);
   transition: background .25s, border-color .25s, color .25s; }
