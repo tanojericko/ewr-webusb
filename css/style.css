@@ -56,16 +56,12 @@ code, .mono { font-family: var(--mono); font-size: 13px; }
 .p-dot { position: relative; width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--sc); transition: background .3s; }
 /* No printer: a hollow ring rather than a grey dot. */
 .pill:not(.connected):not(.ready):not(.busy) .p-dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
-/* Ready: a soft halo that breathes. */
-.pill.ready .p-dot::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; background: var(--sc); opacity: .25; animation: halo 2.4s ease-out infinite; }
-@keyframes halo { 0% { transform: scale(.6); opacity: .45; } 70%, 100% { transform: scale(1.6); opacity: 0; } }
-/* Working: the dot becomes a small spinner. */
-.pill.busy .p-dot { width: 11px; height: 11px; margin: -1.5px; background: transparent; border: 2px solid var(--sc); border-right-color: transparent; animation: spin .8s linear infinite; }
+/* Connected, ready and working: a still dot in the state colour, with a soft ring. */
+.pill.connected .p-dot, .pill.ready .p-dot, .pill.busy .p-dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--sc) 20%, transparent); }
 .p-label { font-weight: 600; color: var(--text); letter-spacing: -.005em; }
 .p-sub { color: var(--muted); overflow: hidden; text-overflow: ellipsis; min-width: 0; padding-left: 9px; border-left: 1px solid color-mix(in srgb, var(--sc) 25%, var(--line)); line-height: 14px; }
 .p-sub:empty { display: none; }
 @media (max-width: 460px) { .p-sub { display: none; } }
-@keyframes pulse { 50% { opacity: .3; } }
 .icon-btn { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 9px; background: var(--panel); border: 1px solid var(--line); color: var(--text); }
 
 /* ---------- layout */
@@ -156,7 +152,7 @@ details[open] > summary { margin-bottom: 8px; }
 .tile .v.mono { font-size: 13.5px; }
 .tile .v .sd { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--muted); }
 .tile.ok .sd { background: var(--ok); box-shadow: 0 0 0 3px var(--ok-soft); }
-.tile.busy .sd { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); animation: pulse 1.2s infinite; }
+.tile.busy .sd { background: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .tile.bad { background: var(--err-soft); border-color: color-mix(in srgb, var(--err) 35%, var(--line)); }
 .tile.bad .v { color: var(--err); } .tile.bad .sd { background: var(--err); }
 .placeholder { color: var(--muted); font-size: 13.5px; padding: 22px 14px; text-align: center; border: 1px dashed var(--line); border-radius: 11px; }
@@ -286,4 +282,4 @@ dialog label.chk { color: var(--text); }
   .g-chip { font-size: 10.5px; padding: 1px 7px; }
   .hero-actions { width: 100%; } .hero-actions > button { flex: 1; }
 }
-@media (prefers-reduced-motion: reduce) { .g-val, .t-fill { transition: none; } .pill .p-dot, .pill .p-dot::after, .tile.busy .sd, .progress::before { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .g-val, .t-fill { transition: none; } .progress::before { animation: none; } }
