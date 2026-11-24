@@ -45,21 +45,29 @@ code, .mono { font-family: var(--mono); font-size: 13px; }
 .brand .tag { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .beta { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 99px; background: var(--warn-soft); color: var(--warn); }
 .top-right { display: flex; align-items: center; gap: 8px; }
-/* Connection status chip: dot · state · divider · detail. --sc is the state colour. */
-.pill { --sc: var(--muted); display: inline-flex; align-items: center; height: 34px; padding: 0 12px 0 11px; gap: 9px; border-radius: 10px;
+/* Connection chip: neutral outline with a hollow ring when there's no printer; otherwise filled
+   with the state colour (blue connected, green ready, amber working) and a matching icon. */
+.pill { --sc: var(--muted); display: inline-flex; align-items: center; height: 34px; padding: 0 13px 0 11px; gap: 8px; border-radius: 99px;
   font-size: 13px; white-space: nowrap; max-width: min(46vw, 320px); min-width: 0;
-  border: 1px solid color-mix(in srgb, var(--sc) 22%, var(--line));
-  background: color-mix(in srgb, var(--sc) 7%, var(--panel));
-  transition: background .3s, border-color .3s; }
+  border: 1px solid var(--line); background: var(--panel); color: var(--text);
+  transition: background .25s, border-color .25s, color .25s; }
 .pill.connected { --sc: var(--accent); } .pill.ready { --sc: var(--ok); } .pill.busy { --sc: var(--warn); }
-.pill:not(.connected):not(.ready):not(.busy) { background: var(--panel); border-color: var(--line); }
-.p-dot { position: relative; width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--sc); transition: background .3s; }
-/* No printer: a hollow ring rather than a grey dot. */
-.pill:not(.connected):not(.ready):not(.busy) .p-dot { background: transparent; box-shadow: inset 0 0 0 1.5px var(--muted); }
-/* Connected, ready and working: a still dot in the state colour, with a soft ring. */
-.pill.connected .p-dot, .pill.ready .p-dot, .pill.busy .p-dot { box-shadow: 0 0 0 3px color-mix(in srgb, var(--sc) 20%, transparent); }
-.p-label { font-weight: 600; color: var(--text); letter-spacing: -.005em; }
-.p-sub { color: var(--muted); overflow: hidden; text-overflow: ellipsis; min-width: 0; padding-left: 9px; border-left: 1px solid color-mix(in srgb, var(--sc) 25%, var(--line)); line-height: 14px; }
+.pill:is(.connected, .ready, .busy) { background: var(--sc); border-color: var(--sc); color: var(--accent-text); }
+.p-dot { position: relative; width: 14px; height: 14px; flex: none; display: grid; place-items: center; }
+/* No printer: hollow ring. */
+.p-dot::before { content: ""; width: 9px; height: 9px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--muted); }
+/* Connected: solid dot. */
+.pill.connected .p-dot::before { width: 8px; height: 8px; box-shadow: none; background: currentColor; }
+/* Ready: check mark. */
+.pill.ready .p-dot::before { width: 4px; height: 8px; border-radius: 0; box-shadow: none; margin-top: -2px;
+  border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+/* Working: three dots. */
+.pill.busy .p-dot::before { width: 14px; height: 4px; border-radius: 0; box-shadow: none;
+  background: radial-gradient(circle, currentColor 1.6px, transparent 2.1px) 0 50% / 5px 4px repeat-x; }
+.p-label { font-weight: 650; letter-spacing: -.005em; }
+.p-sub { overflow: hidden; text-overflow: ellipsis; min-width: 0; line-height: 14px; }
+.p-sub::before { content: "·"; margin-right: 6px; font-weight: 700; }
+.pill:not(:is(.connected, .ready, .busy)) .p-sub { color: var(--muted); }
 .p-sub:empty { display: none; }
 @media (max-width: 460px) { .p-sub { display: none; } }
 .icon-btn { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; border-radius: 9px; background: var(--panel); border: 1px solid var(--line); color: var(--text); }
