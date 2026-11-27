@@ -249,7 +249,9 @@ dialog { border: 1.5px solid var(--ink); border-radius: 3px; background: var(--p
 /* The CMYK strip tops every dialog, as on the page. */
 dialog::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 6px;
   background: linear-gradient(90deg, var(--pc-c) 0 25%, var(--pc-m) 25% 50%, var(--pc-y) 50% 75%, var(--pc-k) 75%); }
-dialog::backdrop { background: rgba(8, 10, 14, .55); }
+dialog::backdrop { background: rgba(8, 10, 14, .55); overflow: hidden; overscroll-behavior: contain; }
+/* Scrolling inside a dialog or over its backdrop must not scroll the page behind it. */
+dialog:modal { overscroll-behavior: contain; }
 dialog h2 { font-size: 19px; margin: 0 0 12px; letter-spacing: -.01em; text-transform: none; }
 dialog label.chk { color: var(--ink); }
 .intro-lead { margin: 0 0 12px; }

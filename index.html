@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<!-- Apply a saved theme before first paint so there's no flash of the other scheme. -->
+<script>try{var t=localStorage.getItem('ewr-theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;document.querySelector('meta[name="color-scheme"]').content=t}}catch(e){}</script>
 <title>EWR WebUSB</title>
 <meta name="description" content="Free tool to read and reset Epson waste ink pad counters in your browser over USB. No download, no license key. Works in Chrome, Edge and Opera.">
 
@@ -170,7 +173,7 @@
   </div>
 </main>
 
-<dialog id="dlg">
+<dialog id="dlg" aria-labelledby="dlg-title">
   <form method="dialog">
     <h2 id="dlg-title"></h2>
     <div id="dlg-body"></div>

@@ -76,18 +76,29 @@ function updateChrome() {
 new ResizeObserver(([e]) => document.documentElement.style.setProperty('--steps-h', `${e.borderBoxSize[0].blockSize}px`))
   .observe(document.querySelector('.steps-card'));
 
-// Theme: follows the OS unless the viewer picked one.
+// Theme: follows the OS unless the viewer picked one. The inline script in <head> applies a saved
+// choice before first paint; this keeps the toggle, the <meta name="color-scheme"> and other tabs in sync.
 (function initTheme() {
+  const KEY = 'ewr-theme';
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  const sysDark = matchMedia('(prefers-color-scheme: dark)');
+  const apply = (t) => {
+    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+    else delete document.documentElement.dataset.theme;
+    meta.content = document.documentElement.dataset.theme || 'light dark';
+  };
   let saved = null;
-  try { saved = localStorage.getItem('ewr-theme'); } catch { /* storage blocked */ }
-  if (saved === 'light' || saved === 'dark') document.documentElement.dataset.theme = saved;
+  try { saved = localStorage.getItem(KEY); } catch { /* storage blocked */ }
+  apply(saved);
   $('theme').addEventListener('click', () => {
-    const cur = document.documentElement.dataset.theme
-      || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-    const next = cur === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = next;
-    try { localStorage.setItem('ewr-theme', next); } catch { /* storage blocked */ }
+    const sys = sysDark.matches ? 'dark' : 'light';
+    const next = (document.documentElement.dataset.theme || sys) === 'dark' ? 'light' : 'dark';
+    // Flipping back to what the OS shows undoes the override, so the page follows the OS again.
+    const store = next === sys ? null : next;
+    apply(store);
+    try { if (store) localStorage.setItem(KEY, store); else localStorage.removeItem(KEY); } catch { /* storage blocked */ }
   });
+  addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) apply(e.newValue); });
 })();
 
 const level = (pct) => (pct === null ? 'none' : pct >= 100 ? 'err' : pct >= 80 ? 'warn' : 'ok');
@@ -842,6 +853,8 @@ function showIntro(required) {
   $('intro-ok').disabled = !introAccepted;
   $('intro-ok').textContent = required ? 'Continue' : 'Close';
   dlg.dataset.required = required ? '1' : '';
+  // closedby="none" also stops a repeated Escape; the cancel handler below covers browsers without it.
+  dlg.closedBy = required ? 'none' : 'closerequest';
   // Highlight the visitor's platform, list it first and open it; the others stay collapsed.
   const ua = navigator.userAgentData?.platform || navigator.userAgent;
   const os = /android/i.test(ua) ? 'android' : /windows/i.test(ua) ? 'windows'
