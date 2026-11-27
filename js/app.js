@@ -51,6 +51,8 @@ function updateChrome() {
   const pill = $('conn');
   const ready = !!(device && lastGood && lastGood.iface === $('iface').value);
   pill.className = 'pill' + (busy ? ' busy' : ready ? ' ready' : device ? ' connected' : '');
+  // Once a printer is open, choosing another is no longer the next step, so it steps back visually.
+  $('connect').classList.toggle('ghost', !!device);
   const name = device ? (device.productName || 'Epson printer') : '';
   const [label, sub] = busy ? ['Working', ready ? lastGood.model : name]
     : ready ? ['Ready', lastGood.model]
@@ -91,8 +93,9 @@ new ResizeObserver(([e]) => document.documentElement.style.setProperty('--steps-
 const level = (pct) => (pct === null ? 'none' : pct >= 100 ? 'err' : pct >= 80 ? 'warn' : 'ok');
 const LEVEL_CHIP = { ok: 'Healthy', warn: 'Getting full', err: 'Full · reset needed', none: 'Not read' };
 
-// Ring gauges, one per pad counter. `values` null draws the empty state for the selected model.
-const lastFrac = new Map(); // desc -> fraction last drawn, so a redraw animates from there
+// Pad gauges, drawn like the printer's nozzle-check staircase: STEPS bars rising left to right, filled in
+// ink one per 5%. Steps past 80% fill amber, and a full pad fills red. `values` null draws the empty state.
+const STEPS = 20;
 let shownValues = null;     // {model, values} behind the gauges, kept across model switches
 function renderGauges(model, values) {
   shownValues = values ? { model: model.name, values } : null;
@@ -104,34 +107,25 @@ function renderGauges(model, values) {
     $('hero-sub').textContent = model ? '' : 'Read the printer to see how full its pads are.';
     return;
   }
-  const R = 50, C = 2 * Math.PI * R, ARC = 0.75 * C;
   const pads = specs.map((c) => (values ? evaluateCounter(c, values) : { desc: c.desc, max: c.max, complete: false, percent: null }));
-  // Tick at 80%, where a gauge turns amber.
-  const a = ((135 + 0.8 * 270) * Math.PI) / 180;
-  const tick = `<line class="g-tick" x1="${60 + 43 * Math.cos(a)}" y1="${60 + 43 * Math.sin(a)}" x2="${60 + 57 * Math.cos(a)}" y2="${60 + 57 * Math.sin(a)}"/>`;
+  const stair = Array.from({ length: STEPS }, (_, i) =>
+    `<i style="--h:${24 + i * 4}%;--i:${i}"${i >= STEPS * 0.8 ? ' class="hi"' : ''}></i>`).join('');
   box.innerHTML = pads.map((p, i) => {
     const pct = p.complete ? p.percent : null;
     const lv = level(pct);
     const big = !p.complete ? '—' : pct !== null ? `${pct}<small>%</small>` : p.value.toLocaleString();
     const raw = p.complete ? `${p.value.toLocaleString()} / ${p.max ? p.max.toLocaleString() : '?'}` : p.max ? `max ${p.max.toLocaleString()}` : '';
-    const from = (lastFrac.get(p.desc) ?? 0) * ARC;
     return `<div class="gauge lvl-${lv}">
-      <div class="g-ring"><svg viewBox="0 0 120 120" role="img" aria-label="${esc(p.desc)}: ${pct !== null ? `${pct}%` : 'not read'}">
-        <circle class="g-track" cx="60" cy="60" r="${R}" stroke-dasharray="${ARC} ${C}" transform="rotate(135 60 60)"/>
-        <circle class="g-val" data-i="${i}" cx="60" cy="60" r="${R}" stroke-dasharray="${from} ${C}" transform="rotate(135 60 60)"${from ? '' : ' style="opacity:0"'}/>${tick}</svg>
-        <div class="g-center"><div class="g-pct">${big}</div><div class="g-raw">${raw}</div></div></div>
-      <div class="g-name">${esc(p.desc)}</div>
-      <span class="g-chip">${LEVEL_CHIP[lv]}</span></div>`;
+      <div class="g-head"><span class="g-name">${esc(p.desc)}</span><span class="g-pct">${big}</span></div>
+      <div class="stair" data-i="${i}" role="img" aria-label="${esc(p.desc)}: ${pct !== null ? `${pct}%` : 'not read'}">${stair}</div>
+      <div class="g-scale" aria-hidden="true"><span>0</span><span>80</span><span>100%</span></div>
+      <div class="g-foot"><span class="g-raw">${raw}</span><span class="g-chip">${LEVEL_CHIP[lv]}</span></div></div>`;
   }).join('');
-  // Animate to the new value on the next frame.
+  // Fill the staircase on the next frame so the steps ink in one after another.
   requestAnimationFrame(() => requestAnimationFrame(() => {
     pads.forEach((p, i) => {
-      const f = p.complete && p.percent !== null ? Math.min(100, p.percent) / 100 : 0;
-      const el = box.querySelector(`.g-val[data-i="${i}"]`);
-      if (!el) return;
-      if (f > 0) el.style.opacity = '';
-      el.setAttribute('stroke-dasharray', `${f * ARC} ${C}`);
-      lastFrac.set(p.desc, f);
+      const n = p.complete && p.percent !== null ? Math.round(Math.min(100, p.percent) / (100 / STEPS)) : 0;
+      box.querySelectorAll(`.stair[data-i="${i}"] i`).forEach((el, k) => el.classList.toggle('f', k < n));
     });
   }));
 
@@ -177,18 +171,17 @@ function renderInks(res) {
     $('inks').innerHTML = `<div class="placeholder">${res && res.handshake ? 'The printer did not report ink levels.' : 'Not read yet.'}</div>`;
     return;
   }
-  $('inks').innerHTML = `<div class="tanks">${inks.map((k, i) => {
+  $('inks').innerHTML = `<div class="swatches">${inks.map((k, i) => {
     const lv = k.level;
     const cls = lv === null ? '' : lv <= 5 ? 'empty' : lv <= 20 ? 'low' : '';
-    return `<div class="tank ${cls}" title="${esc(k.color)}: ${lv !== null ? `${lv}%` : esc(k.status)}">
-      <div class="t-body"><div class="t-fill" data-i="${i}" style="--ic:${INK_COLOR[k.color] || 'var(--muted)'}"></div></div>
-      <div class="t-pct">${lv !== null ? `${lv}%` : `<span class="muted" style="font-size:12px">${esc(k.status)}</span>`}</div>
-      <div class="t-name">${esc(k.color)}</div>
-      ${cls ? `<div class="t-flag">${cls === 'empty' ? 'Refill' : 'Low'}</div>` : ''}</div>`;
+    return `<div class="swatch ${cls}" title="${esc(k.color)}: ${lv !== null ? `${lv}%` : esc(k.status)}">
+      <div class="s-box"><div class="s-fill" data-i="${i}" style="--ic:${INK_COLOR[k.color] || 'var(--muted)'}"></div></div>
+      <div class="s-name">${esc(k.color)}</div>
+      <div class="s-pct">${lv !== null ? `${lv}%` : `<span class="muted">${esc(k.status)}</span>`}${cls ? ` <span class="s-flag">${cls === 'empty' ? 'Refill' : 'Low'}</span>` : ''}</div></div>`;
   }).join('')}</div>`;
   requestAnimationFrame(() => requestAnimationFrame(() => {
     inks.forEach((k, i) => {
-      const el = $('inks').querySelector(`.t-fill[data-i="${i}"]`);
+      const el = $('inks').querySelector(`.s-fill[data-i="${i}"]`);
       if (el) el.style.height = `${k.level ?? 0}%`;
     });
   }));
