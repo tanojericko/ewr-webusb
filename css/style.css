@@ -243,6 +243,13 @@ footer p { margin: 0 auto 6px; max-width: 640px; text-wrap: balance; }
 footer a { color: var(--ink); }
 /* Keep links and the licence whole so lines don't break mid-phrase ("Apache-" / "2.0"). */
 footer a, footer .nw { white-space: nowrap; }
+/* Wide screens: the two lines sit side by side across the sheet, like the foot of a printed page,
+   instead of a narrow centred stack under the two-column layout. */
+@media (min-width: 1021px) {
+  footer { display: flex; justify-content: space-between; gap: 48px; text-align: left; padding: 20px 0 36px; }
+  footer p { margin: 0; max-width: 560px; text-wrap: pretty; }
+  footer p:last-child { text-align: right; }
+}
 
 /* ---------- dialogs */
 dialog { border: 1.5px solid var(--ink); border-radius: 3px; background: var(--paper); color: var(--ink); width: min(580px, calc(100vw - 32px)); box-sizing: border-box; padding: 28px 22px 22px; box-shadow: 0 10px 24px rgba(0, 0, 0, .25); }
