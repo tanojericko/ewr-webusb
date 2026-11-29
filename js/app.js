@@ -483,6 +483,30 @@ $('read').addEventListener('click', async () => {
 
 // ------------------------------------------------------------------ reset
 
+// While a reset or maintenance run talks to the printer: keep the screen on
+// (a phone that sleeps can suspend the page mid-write) and ask before the tab
+// is closed or reloaded. Returns the function that lifts both.
+function guardWork() {
+  let lock = null, active = true;
+  const acquire = async () => {
+    try { if (active && 'wakeLock' in navigator && !lock) { lock = await navigator.wakeLock.request('screen'); lock.addEventListener('release', () => { lock = null; }); } }
+    catch { /* refused (battery saver, hidden tab): the run goes on without it */ }
+  };
+  // The browser drops the lock when the page is hidden; take it again on return.
+  const onVisible = () => { if (document.visibilityState === 'visible') acquire(); };
+  const onLeave = (e) => { e.preventDefault(); e.returnValue = ''; };
+  document.addEventListener('visibilitychange', onVisible);
+  addEventListener('beforeunload', onLeave);
+  acquire();
+  return () => {
+    active = false;
+    document.removeEventListener('visibilitychange', onVisible);
+    removeEventListener('beforeunload', onLeave);
+    lock?.release().catch(() => {});
+    lock = null;
+  };
+}
+
 $('reset').addEventListener('click', async () => {
   if (busy || !device) return;
   const iface = ifaces[Number($('iface').value)];
@@ -491,6 +515,7 @@ $('reset').addEventListener('click', async () => {
   if (!iface || !model) return;
 
   busy = true;
+  const release = guardWork();
   $('read').disabled = true;
   updateResetButton();
   $('resetresults').textContent = '';
@@ -537,6 +562,7 @@ $('reset').addEventListener('click', async () => {
   } finally {
     $('resetprogress').textContent = '';
     await transport.close();
+    release();
     busy = false;
     $('read').disabled = false;
     lastGood = null; // read again before another reset
@@ -705,6 +731,7 @@ $('mt-run').addEventListener('click', async () => {
   const req = maintenanceRequest();
 
   busy = true;
+  const release = guardWork();
   stopWatching = false;
   $('read').disabled = true;
   updateChrome();
@@ -754,6 +781,7 @@ $('mt-run').addEventListener('click', async () => {
     $('mt-progress').textContent = '';
     $('mt-stop').classList.add('hidden');
     await transport.close();
+    release();
     busy = false;
     $('read').disabled = false;
     updateResetButton();
