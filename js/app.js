@@ -470,6 +470,7 @@ $('read').addEventListener('click', async () => {
     renderInks(res);
     if (res.handshake) renderGauges(model, res.values);
     lastGood = res.handshake ? { model: model.name, iface: $('iface').value } : null;
+    if (res.handshake && [...res.values.values()].some((v) => v !== null)) scrollToActions();
   } catch (e) {
     log('error', `${e.name}: ${e.message}`);
   } finally {
@@ -480,6 +481,25 @@ $('read').addEventListener('click', async () => {
     updateResetButton();
   }
 });
+
+// Phones and tablets (one column): once a read lands, bring the reset and
+// maintenance cards up, after the gauges have had time to fill so they're seen
+// first. A scroll by the person in the meantime cancels it.
+function scrollToActions() {
+  if (!matchMedia('(max-width: 1020px)').matches) return;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let moved = false;
+  const cancel = () => { moved = true; };
+  const opts = { passive: true, once: true };
+  for (const ev of ['wheel', 'touchmove', 'keydown']) addEventListener(ev, cancel, opts);
+  setTimeout(() => {
+    for (const ev of ['wheel', 'touchmove', 'keydown']) removeEventListener(ev, cancel, opts);
+    if (moved) return;
+    const card = $('reset').closest('.card');
+    const top = card.getBoundingClientRect().top + scrollY - document.querySelector('.topbar').offsetHeight - 12;
+    scrollTo({ top, behavior: reduce ? 'auto' : 'smooth' });
+  }, reduce ? 300 : 1100);
+}
 
 // ------------------------------------------------------------------ reset
 
