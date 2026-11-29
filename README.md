@@ -20,6 +20,13 @@ Works in Chrome, Edge and Opera (any browser with WebUSB).
 4. After a reset, turn the printer off with its **power button** (not the plug), turn it back on, and read it
    again to check.
 
+## How it works
+
+![How EWR WebUSB talks to an Epson printer: the page's app.js, ewr-reset.js and ewr-maintenance.js all go through ewr-core.js, which opens an IEEE 1284.4 (D4) session to the printer over WebUSB and reads or writes its EEPROM](docs/architecture.png)
+
+All the USB work happens in your browser: nothing about your printer is sent anywhere. Details in
+[Technical notes](docs/TECHNICAL.md).
+
 ## Setup per platform
 
 ### Windows
