@@ -132,6 +132,20 @@ export function routeFor(model, req) {
 
 // ---------------------------------------------------------------- gate
 
+// What stops a power cleaning in the maintenance box itself, whatever else the
+// printer reports (upstream BoxObjection, #79). The level is the box's free
+// space; how much a power cleaning needs isn't published, so only a box with
+// none left, or none fitted, counts. null when the box allows it.
+export function boxObjection(status) {
+  const mb = status && status.maintenanceBox;
+  if (!mb) return null;
+  if (mb.level === 0 || mb.status === 'EMPTY')
+    return { error: 'MAINTENANCE BOX FULL', errorCode: null, explanation: 'The maintenance box reports no free space. A power cleaning would send its ink into a full box. Replace the maintenance box first.' };
+  if (mb.status === 'MISSING')
+    return { error: 'NO MAINTENANCE BOX', errorCode: null, explanation: 'The printer reports no maintenance box. Fit one before a power cleaning.' };
+  return null;
+}
+
 // null when the printer is in a state to do this (upstream EvaluateMaintenance).
 export function evaluateMaintenance(status, action) {
   const printing = action === ACTIONS.nozzle;
@@ -150,6 +164,9 @@ export function evaluateMaintenance(status, action) {
   }
   if (status.stateCode !== STATE_IDLE)
     return { error: 'PRINTER BUSY', errorCode: null, explanation: `The printer is ${status.state || 'not idle'}. Wait until it is idle and try again.` };
+  // A power cleaning sends far more ink into the box than a normal one, and
+  // Epson's own utility refuses one on a box short of space (#79).
+  if (action === ACTIONS.power) return boxObjection(status);
   return null;
 }
 
@@ -249,7 +266,7 @@ export async function runMaintenance(transport, model, req, handlers, log, opts 
   // will move, when the model can read them.
   log('info', 'Reading the printer\'s current state...');
   progress('Reading the printer\'s state…');
-  const counters = model && model.rkey ? counterSpecs(model) : [];
+  const counters = model && (model.rkey || model.jig) ? counterSpecs(model) : [];
   if (counters.length) {
     out.before = await readPrinter(transport, model, log, () => {});
   } else {
@@ -274,6 +291,26 @@ export async function runMaintenance(transport, model, req, handlers, log, opts 
     }
     out.overrides.push({ gate: 'blocker', error: blocker.error, errorCode: blocker.errorCode });
   }
+
+  // A full or missing box behind another objection is its own question: going
+  // past the printer's error must not go past the box unasked.
+  if (blocker && req.action === ACTIONS.power) {
+    const box = boxObjection(out.before.status);
+    if (box && box.error !== blocker.error) {
+      if (!(handlers.onBlocker && (await handlers.onBlocker(box)))) {
+        out.phase = 'aborted';
+        out.error = `Stopped on ${box.error}. Nothing was sent.`;
+        log('info', out.error);
+        return out;
+      }
+      out.overrides.push({ gate: 'blocker', error: box.error, errorCode: null });
+    }
+  }
+
+  // How much room the box has left, before the person is asked.
+  const free = out.before.status.maintenanceBox?.level;
+  if (req.action === ACTIONS.power && free > 0)
+    log('info', `The maintenance box reports ${free}% free space. A power cleaning sends a lot of ink into it. If Epson's utility asked for a new box, fit one first.`);
 
   if (!(handlers.confirm && (await handlers.confirm({ route: out.route, before: out.before })))) {
     out.phase = 'aborted';

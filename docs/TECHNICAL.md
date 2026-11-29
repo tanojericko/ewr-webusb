@@ -1,7 +1,7 @@
 # Technical notes
 
 Details behind [EWR WebUSB](../README.md). Ported from
-[RxNaison/Epson-Waste-Reset](https://github.com/RxNaison/Epson-Waste-Reset) **v1.6.1** (commit `3aa1721`;
+[RxNaison/Epson-Waste-Reset](https://github.com/RxNaison/Epson-Waste-Reset) **v1.6.1** (commit `3aa1721`, plus `main` up to `ba02f8f`;
 first ported from `f9d4811` / v1.5.1, then `662401c` / v1.6.0).
 
 ## Files
@@ -23,6 +23,15 @@ EJL `@EJL 1284.4` → D4 Init → GetSocketID("EPSON-CTRL") → OpenChannel → 
 `st 01 00 01` (status report `@BDC ST2`), then one `|| 07 00 <rkey> 41 BE A0 <addr LE>` per address
 (reply `@BDC PS ... EE:AAAAVV;`) → CloseChannel → Exit. Byte-for-byte the same as upstream's L3210 USB
 capture (`models/L3210.c`). Turn on *USB trace* in the log to see every packet.
+
+## Ported from upstream main after 1.6.1
+
+- **Maintenance box (#79).** The status byte is the box's *free* space (100 = new box, 0 = full), so the status
+  shows "62% free" and "Full" instead of a bare percentage. A power cleaning stops on a full or missing box with
+  its own question, also when another printer error was already waved through, and logs the free space before
+  the confirmation.
+- **Database (#78).** Head ID rows now name one address each. Only `head_id` changed, which is read by
+  upstream's full restore; restore isn't ported, so nothing the page reads or writes changes.
 
 ## Ported from upstream 1.6.1
 

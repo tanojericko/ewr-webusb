@@ -160,13 +160,15 @@ function renderStatus(res) {
   const tile = (k, v, cls = '', mono = false, dot = false) =>
     `<div class="tile ${cls}"><div class="k">${k}</div><div class="v${mono ? ' mono' : ''}">${dot ? '<span class="sd"></span>' : ''}${v}</div></div>`;
   const serial = res.info && res.info.serial ? res.info.serial : s.serial;
+  // The printer reports the box's free space: 100 is a new box, 0 a full one (upstream #79).
   const mb = s.maintenanceBox;
+  const boxText = (b) => (b.level === 0 ? 'Full' : b.level !== null ? `${b.level}% free` : esc(b.status));
   $('status-tiles').innerHTML = `<div class="tiles">
     ${tile('State', esc(s.state ?? 'unknown'), STATE_KIND[s.state] || '', false, true)}
     ${tile('Error', s.errorCode !== null ? `${esc(s.error)} <span class="muted mono" style="font-weight:400">0x${hex2(s.errorCode)}</span>` : 'None', s.errorCode !== null ? 'bad' : '')}
     ${serial ? tile('Serial', esc(serial), '', true) : ''}
     ${res.firmware ? tile('Firmware', esc(res.firmware), '', true) : ''}
-    ${mb ? tile('Maintenance box', mb.level !== null ? `${mb.level}%` : esc(mb.status)) : ''}
+    ${mb ? tile('Maintenance box', boxText(mb), mb.level === 0 ? 'bad' : '') : ''}
     ${s.cleaningSeconds !== null ? tile('Cleaning time', `${s.cleaningSeconds} s`) : ''}
   </div>${s.errorCode === 16 || s.errorCode === 44 ? '<div class="note err">The printer reports a waste-pad error (SERVICE REQUEST / CARTRIDGE OVERFLOW).</div>' : ''}`;
 }
