@@ -150,6 +150,12 @@
           <label class="chk" id="mt-remote-row" title="Use the ESC/P2 print-data cleaning even where the database lists the printer's own maintenance command, for a printer that refuses that one."><input type="checkbox" id="mt-remote"> Send as print data</label>
         </div>
         <div id="mt-route" class="route"></div>
+        <div id="mt-group-note" class="note hidden" role="status">
+          <b>Black only and Color only may not run on this printer.</b> Its database entry has no cleaning command for
+          one nozzle group, so the cleaning goes as print data, which some printers ignore.
+          Choose <b>All</b> to use the printer's own cleaning command.
+          <div class="row" style="margin-top:8px"><button type="button" class="secondary" id="mt-use-all">Clean all nozzles instead</button></div>
+        </div>
         <div class="row action-row">
           <span id="mt-progress" class="progress"></span>
           <button class="secondary hidden" id="mt-stop">Stop watching</button>

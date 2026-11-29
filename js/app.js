@@ -249,11 +249,18 @@ function updateMaintenance() {
     $('mt-level').value = levels.includes(keep) ? keep : 'normal';
   }
 
-  const r = routeFor(model, maintenanceRequest());
+  const req = maintenanceRequest();
+  const r = routeFor(model, req);
   $('mt-route').textContent = r.route ? ROUTE_TEXT[r.route] : r.why;
+  // A one-group cleaning with no factory byte for that group goes as print data
+  // ("CH" with a group byte), which an L3210 ignored. "All" takes the factory route.
+  const groupAlone = isClean && req.group !== 'all';
+  const allIsFactory = groupAlone && !req.remoteOnly && routeFor(model, { ...req, group: 'all', level: 'normal' }).route === 'factory';
+  $('mt-group-note').classList.toggle('hidden', !(groupAlone && r.route !== 'factory' && allIsFactory));
   $('mt-run').disabled = busy || !device || !lastGood || !r.route || lastGood.iface !== $('iface').value;
 }
 for (const id of ['mt-action', 'mt-level', 'mt-group', 'mt-alt', 'mt-remote']) $(id).addEventListener('change', updateMaintenance);
+$('mt-use-all').addEventListener('click', () => { $('mt-group').value = 'all'; updateMaintenance(); $('mt-group').focus(); });
 $('model').addEventListener('change', async () => {
   const name = $('model').value;
   await ensureModel(name);
