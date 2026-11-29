@@ -8,7 +8,7 @@ licensed under the Apache License, Version 2.0.
 Ported from Epson-Waste-Reset:
   - js/ewr-core.js, js/ewr-reset.js, js/ewr-maintenance.js
     (rewritten from the C++ sources named in each file's header)
-  - data/database.json (upstream printer database, v1.6.0)
+  - data/database.json (upstream printer database, v1.6.1)
 
 tools/windows/wdi-simple.exe is built from libwdi 1.5.1
 (https://github.com/pbatard/libwdi), Copyright Pete Batard and contributors,

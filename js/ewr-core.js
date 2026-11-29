@@ -1,9 +1,9 @@
 // ewr-core.js - WebUSB port of the Epson Waste Reset (EWR) protocol layers:
 // IEEE 1284.4 (D4) session and EPSON-CTRL status / EEPROM read.
 //
-// Ported from RxNaison/Epson-Waste-Reset v1.6.0 (Apache-2.0):
+// Ported from RxNaison/Epson-Waste-Reset v1.6.1 (Apache-2.0):
 // src/protocol/d4session.cpp, src/protocol/replies.cpp, src/database.cpp,
-// src/info.cpp.
+// src/info.cpp, and the read side of src/protocol/jig.cpp.
 //
 // This module only reads. EEPROM writes live in ewr-reset.js.
 
@@ -503,6 +503,142 @@ export class D4Session {
   }
 }
 
+// ---------------------------------------------------------------- JIG mode
+
+// The keyless "JIG mode" of Epson's 2008-2012 entry-level platform (SX110 and
+// its TX/NX twins; database "access": "jig"). These printers don't take the
+// keyed '||' command; they're read and written in an ESC/P2 remote mode named
+// JIGMODE, outside IEEE 1284.4 packet mode (upstream jig.h, discussion #48).
+
+// Leaves IEEE 1284.4 packet mode for plain bytes (the spaces variant the SX110 takes).
+export const LEAVE_PACKET_MODE = [0x00, 0x00, 0x00, 0x1b, 0x01, ...ascii('@EJL 1284.4\n@EJL     \n')];
+const D4_INIT_RAW = [0x00, 0x00, 0x00, 0x08, 0x01, 0x00, D4.INIT, D4.INIT_REVISION];
+const JIG_ENTER = [0x1b, 0x28, 0x52, 0x08, 0x00, 0x00, ...ascii('JIGMODE')]; // ESC ( R 08 00 00 "JIGMODE"
+const JIG_EXIT = [0x4a, 0x47, 0x1b, 0x00, 0x00, 0x00];                      // "JG" ESC 00 00 00
+// Upstream ExecutorOptions defaults.
+export const JIG_TIMING = { handshakeMs: 2000, ackMs: 500, drainMs: 250, attempts: 3, retryDelayMs: 200 };
+
+// "JGPG" 05 00, address high byte, low byte, 00, then a byte count of 1 (LE).
+export function jigReadPacket(address) {
+  return [...ascii('JGPG'), 0x05, 0x00, (address >> 8) & 0xff, address & 0xff, 0x00, 0x01, 0x00];
+}
+
+// The byte from a "JGPG" <len LE> <byte> reply, or null when there's no complete one.
+export function parseJigReadReply(raw) {
+  if (!raw) return null;
+  const at = indexOfSeq(raw, [0x4a, 0x47, 0x50, 0x47]);
+  if (at < 0 || at + 7 > raw.length) return null;
+  const len = raw[at + 4] | (raw[at + 5] << 8);
+  if (len < 1 || at + 6 + len > raw.length) return null;
+  return raw[at + 6];
+}
+
+// One packet out; with timeoutMs >= 0, whatever answers it (a reply split
+// across reads is joined). { sent, reply }.
+export async function jigExchange(t, log, packet, what, timeoutMs) {
+  log('trace', `[OUT] JIG ${what} (${packet.length} B)\n${hex(packet)}`);
+  const sent = await t.send(packet);
+  if (!sent || timeoutMs < 0) return { sent, reply: new Uint8Array(0) };
+  let reply = await t.drain(timeoutMs);
+  while (reply.length) {
+    const more = await t.drain(0);
+    if (!more.length) break;
+    const joined = new Uint8Array(reply.length + more.length);
+    joined.set(reply); joined.set(more, reply.length);
+    reply = joined;
+  }
+  if (reply.length) log('trace', `[IN]  JIG reply (${reply.length} B)\n${hex(reply)}`);
+  return { sent, reply };
+}
+
+// Into packet mode, out of it again, then JIGMODE (upstream jig.cpp Enter).
+// { entered, answered, silent, error }.
+export async function enterJig(t, log) {
+  const e = { entered: false, answered: false, silent: false, error: '' };
+  await t.drain(0); // nothing left over from an earlier session may pass for a reply
+  const ejl = await jigExchange(t, log, EJL_ENTER, 'EJL enter', JIG_TIMING.handshakeMs);
+  if (!ejl.sent) { e.error = 'Transport failure while entering IEEE 1284.4 mode'; return e; }
+  const init = await jigExchange(t, log, D4_INIT_RAW, 'D4 Init', JIG_TIMING.handshakeMs);
+  const leave = init.sent ? await jigExchange(t, log, LEAVE_PACKET_MODE, 'leave packet mode', JIG_TIMING.handshakeMs) : { sent: false };
+  if (!leave.sent) { e.error = 'Transport failure while leaving IEEE 1284.4 mode'; return e; }
+  if (!ejl.reply.length && !init.reply.length && !leave.reply.length) {
+    e.silent = true;
+    e.error = 'Printer is not responding on this interface (no reply to EJL, D4 Init or the packet-mode exit).';
+    return e;
+  }
+  e.answered = true;
+  // Nothing answers this; the first read follows straight behind it.
+  if (!(await jigExchange(t, log, JIG_ENTER, 'enter JIGMODE', -1)).sent) { e.error = 'Transport failure while entering JIG mode'; return e; }
+  e.entered = true;
+  return e;
+}
+
+export async function leaveJig(t, log) { await jigExchange(t, log, JIG_EXIT, 'exit', -1); }
+
+// One JIG read session (upstream jig::RunReadSession). Read only.
+// { values: Map(addr -> byte|null), answered, error }.
+async function readJigValues(t, log, addrs, onProgress) {
+  const out = { values: new Map(addrs.map((a) => [a, null])), answered: false, error: null };
+  const e = await enterJig(t, log);
+  out.answered = e.answered;
+  if (!e.entered) { out.error = e.error; return out; }
+  let allAnswered = true;
+  for (let i = 0; i < addrs.length; i++) {
+    const a = addrs[i];
+    onProgress(i, addrs.length, a);
+    const { sent, reply } = await jigExchange(t, log, jigReadPacket(a), 'read', JIG_TIMING.ackMs);
+    if (!sent) { out.error = `Transport failure during JIG read ${i + 1}`; return out; }
+    const v = parseJigReadReply(reply);
+    out.values.set(a, v);
+    if (v === null) {
+      allAnswered = false;
+      log('warn', `EEPROM[${a}] not read: no JIG reply`);
+      // The very first read going unanswered means JIG mode never came up: asking
+      // the rest would only add a timeout each.
+      if (i === 0) {
+        out.error = 'The printer did not answer a JIG read: it does not seem to take JIG mode.';
+        await leaveJig(t, log);
+        return out;
+      }
+    } else {
+      log('info', `EEPROM[0x${a.toString(16).padStart(3, '0')}] (${a}) = 0x${v.toString(16).padStart(2, '0')} (${v}) [JIG]`);
+    }
+  }
+  onProgress(addrs.length, addrs.length);
+  await leaveJig(t, log);
+  if (!allAnswered) out.error = 'Some JIG reads drew no reply.';
+  return out;
+}
+
+// readPrinter for a JIG model (upstream Session::ReadJigStateFor): the status
+// report over a normal D4 session (it takes no key), then the bytes in JIG mode.
+// The info bytes and firmware query are keyed reads, so they're not asked.
+async function readJigPrinter(transport, model, log, onProgress, addresses) {
+  const session = new D4Session(transport, log);
+  const result = { status: null, statusRaw: null, values: new Map(), answers: {}, error: null, handshake: false, firmware: '', info: null, infoValues: null, jig: true };
+  try {
+    if (!(await session.open())) {
+      result.error = session.framer.sawHttp
+        ? 'This interface speaks IPP-over-USB (HTTP), not IEEE 1284.4. Pick another interface.'
+        : `Printer is not responding to the IEEE 1284.4 handshake (${session.lastError}) - wrong USB interface or unsupported model.`;
+      return result;
+    }
+    result.handshake = true;
+    const st = await exchangeWithRetry(session, statusQuery(), log);
+    if (st) { result.statusRaw = st; result.status = parseStatus(st); }
+  } finally {
+    await session.close().catch(() => {});
+  }
+
+  log('info', `${model.name} is read in JIG mode (no read key).`);
+  const addrs = (addresses || addressesToRead(model)).filter((a) => a <= model.mem_high);
+  const r = await readJigValues(transport, log, addrs, onProgress);
+  result.values = r.values;
+  for (const [a, v] of r.values) result.answers[a] = v === null ? { kind: 'silent' } : { kind: 'value', value: v };
+  if (r.error) { result.error = r.error; log('warn', r.error); }
+  return result;
+}
+
 // ---------------------------------------------------------------- commands
 
 export function statusQuery() { return [0x73, 0x74, 0x01, 0x00, 0x01]; } // 'st' len=1 0x01
@@ -642,18 +778,25 @@ export function parseEepromRead(payload, expectedAddress) {
 // (shallow merge, as upstream ResolveSpecInheritance).
 export function resolveModel(db, name) {
   const models = db.models || db;
-  const raw = models[name];
-  if (!raw) return null;
+  // Keyless (JIG) models sit in their own root object so pre-1.6 loaders never
+  // take them for keyed models with a key of zero (upstream database.cpp).
+  const raw = Object.hasOwn(models, name) ? models[name] : db.keyless_models?.[name];
+  if (!raw || typeof raw !== 'object') return null;
   const spec = raw.spec && db.specs ? db.specs[raw.spec] : null;
   const m = spec ? { ...spec, ...raw } : { ...raw };
   delete m.spec;
   m.name = name;
   m.rlen = m.rlen ?? 2;
   m.mem_high = m.mem_high ?? 2047;
+  m.jig = m.access === 'jig'; // keyless: read and written in JIG mode
   return m;
 }
 
-export function modelNames(db) { return Object.keys(db.models || db).filter((k) => k !== 'specs' && k !== 'schema_version'); }
+export function modelNames(db) {
+  const names = Object.keys(db.models || db).filter((k) => k !== 'specs' && k !== 'schema_version' && k !== 'keyless_models');
+  const keyed = new Set(names);
+  return [...names, ...Object.keys(db.keyless_models || {}).filter((k) => !keyed.has(k))];
+}
 
 // Best database match for a device ID / product string such as
 // "MFG:EPSON;CMD:...;MDL:L3210 Series;..." or "L3210 Series".
@@ -782,6 +925,7 @@ export function decodeInfo(model, values, statusSerial) {
 // opts.info: also read the firmware version and the database's info bytes
 // (serial, page/cleaning counters, fatal error log) into result.info.
 export async function readPrinter(transport, model, log, onProgress = () => {}, addresses = null, opts = {}) {
+  if (model.jig) return readJigPrinter(transport, model, log, onProgress, addresses);
   if (!model.rkey) throw new Error(`${model.name} has no read key in the database (a Replay model?)`);
   const session = new D4Session(transport, log);
   const result = { status: null, statusRaw: null, values: new Map(), answers: {}, error: null, handshake: false, firmware: '', info: null, infoValues: null };

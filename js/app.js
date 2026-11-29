@@ -23,8 +23,8 @@ let lastGood = null;
 function updateResetButton() {
   const model = resolveModel(db, $('model').value);
   // Database 1.6: an entry may have a read key but no reset addresses yet,
-  // or a write path the loader rejects.
-  const resettable = !!(model && model.wkey && safePlanReset(model).length);
+  // or a write path the loader rejects. A JIG model (SX110 family) needs no key.
+  const resettable = !!(model && (model.wkey || model.jig) && safePlanReset(model).length);
   $('reset').disabled = busy || !device || !lastGood || !resettable
     || lastGood.model !== $('model').value || lastGood.iface !== $('iface').value;
   $('reset').title = model && !resettable ? `${model.name} can't be reset here: no usable reset data in the database.` : '';
@@ -299,7 +299,8 @@ async function loadDatabase() {
       db = { models: {} };
     } else {
       db = json;
-      allNames = modelNames(db).filter((n) => resolveModel(db, n)?.rkey); // nothing readable without a read key
+      // Nothing is readable without a read key, unless it's read in JIG mode.
+      allNames = modelNames(db).filter((n) => { const m = resolveModel(db, n); return m && (m.rkey || m.jig); });
     }
     $('dbinfo').textContent = `${allNames.length} models in database`;
   } catch (e) {

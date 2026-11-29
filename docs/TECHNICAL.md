@@ -1,8 +1,8 @@
 # Technical notes
 
 Details behind [EWR WebUSB](../README.md). Ported from
-[RxNaison/Epson-Waste-Reset](https://github.com/RxNaison/Epson-Waste-Reset) **v1.6.0** (commit `662401c`;
-first ported from `f9d4811` / v1.5.1).
+[RxNaison/Epson-Waste-Reset](https://github.com/RxNaison/Epson-Waste-Reset) **v1.6.1** (commit `3aa1721`;
+first ported from `f9d4811` / v1.5.1, then `662401c` / v1.6.0).
 
 ## Files
 
@@ -11,7 +11,7 @@ first ported from `f9d4811` / v1.5.1).
 | `js/ewr-core.js` | WebUSB transport, IEEE 1284.4 (D4) session, status/EEPROM-read commands and parsers, counter math. Port of `d4session.cpp`, `generator.cpp`, `status.cpp`. |
 | `js/ewr-reset.js` | Reset lifecycle, ported from upstream `session.cpp`: preflight read, blocker/model gates, confirm, writes each confirmed with `:42:OK;` (alternate key on `:42:NG;` or `:42:NA;`, or when writes are acknowledged and dropped), commit (`close` ops), read-back verification. |
 | `js/ewr-maintenance.js` | Nozzle check, head cleaning and power cleaning. Port of upstream `maintenance.cpp` and `remote_mode.cpp`: preflight, gate, one confirm, the command sent once, then the printer watched until it's idle again. |
-| `index.html`, `js/app.js` | The page: a dashboard with a ring gauge per pad counter, ink-tank levels, status tiles, and the reset and maintenance panels. Also the browser check and the safety notice. |
+| `index.html`, `js/app.js` | The page: a dashboard with a staircase gauge per pad counter, ink-tank levels, status tiles, and the reset and maintenance panels. Also the browser check and the safety notice. |
 | `css/style.css` | All page styles, light and dark theme. |
 | `img/` | Browser logos for the compatibility dialog, and the 1200×630 link-preview banner. |
 | `data/database.json` | Upstream printer database (model → read key, counter addresses). |
@@ -23,6 +23,19 @@ EJL `@EJL 1284.4` → D4 Init → GetSocketID("EPSON-CTRL") → OpenChannel → 
 `st 01 00 01` (status report `@BDC ST2`), then one `|| 07 00 <rkey> 41 BE A0 <addr LE>` per address
 (reply `@BDC PS ... EE:AAAAVV;`) → CloseChannel → Exit. Byte-for-byte the same as upstream's L3210 USB
 capture (`models/L3210.c`). Turn on *USB trace* in the log to see every packet.
+
+## Ported from upstream 1.6.1
+
+- **SX110 family over JIG mode (#48).** SX110, SX115, SX117, SX119, TX110–TX119 and NX110/NX115 have no read or
+  write key. They sit in the database's `keyless_models` (`"access": "jig"`), which the build now includes, and
+  are read and reset in Epson's keyless JIG mode. The status report still comes over a normal D4 session; the bytes
+  then go EJL enter → D4 Init → leave packet mode → `ESC ( R 08 00 00 JIGMODE`, one `JGPG` read per address
+  (reply `JGPG 01 00 <byte>`), `JG ESC 00 00 00` to leave. The printer answers no `JGPS` write, so:
+  nothing is written until a JIG read answers (a printer outside JIG mode would take writes as print data), and
+  each byte is read back as it's written, up to three times, or the reset stops there and names the byte. The
+  rest is the same as any reset: status gate, confirmation, read-back. Printer info and firmware are keyed
+  reads, so they're not shown for these models. Not yet tried on hardware here.
+- `--find-key --all-keys` now sweeps 1-byte addresses too; key search isn't ported, so nothing to change.
 
 ## Ported from upstream 1.6.0
 
@@ -37,7 +50,7 @@ capture (`models/L3210.c`). Turn on *USB trace* in the log to see every packet.
   gets no answer ends as `not_started`.
 - **D4 recovery (#39, #68).** A lost session is rebuilt with a 2 s, 4 s, 8 s spaced backoff. An interface
   that answered the EJL enter (`0xC5`) but then stalled its handshake gets the same spaced retries.
-- **Database v1.6.0**, plus status states `NOZZLE CHECK` / `CHARGING` and the cleaning-time field.
+- **Database v1.6.0** (unchanged in v1.6.1), plus status states `NOZZLE CHECK` / `CHARGING` and the cleaning-time field.
 - **Printer info (read-only):** firmware version (`vi`), serial from EEPROM when the status report has
   none, page/pass/scan/cleaning counters, and the fatal error log, from the database's new `report`,
   `serial` and `fatal` fields. Read sends `vi` last, so a printer that ignores it can't shift any EEPROM reply.

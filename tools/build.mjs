@@ -27,7 +27,7 @@ const sizes = [];
 
 let modelFiles = null;
 
-// quiet: written but left out of the size table (the 1,450 model files get one summary line instead).
+// quiet: written but left out of the size table (the 1,464 model files get one summary line instead).
 function emit(rel, buf, quiet = false) {
   const file = join(OUT, rel);
   mkdirSync(dirname(file), { recursive: true });
@@ -55,9 +55,11 @@ ${formatProblems(problems)}
 Nothing was built. Fix data/database.json and run again.`);
     process.exit(1);
   }
-  const names = Object.keys(db.models);
+  // Keyless (JIG-mode) models live in their own root object; they join the index after the keyed ones.
+  const keyless = db.keyless_models || {};
+  const names = [...Object.keys(db.models), ...Object.keys(keyless).filter((n) => !Object.hasOwn(db.models, n))];
   const files = names.map((name) => {
-    const raw = db.models[name];
+    const raw = Object.hasOwn(db.models, name) ? db.models[name] : keyless[name];
     const m = { name, ...(raw.spec ? db.specs[raw.spec] : {}), ...raw };
     delete m.spec;
     m.name = name;

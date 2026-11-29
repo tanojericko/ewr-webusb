@@ -2,12 +2,16 @@
 //
 // Port of Session::Reset / RunLifecycle / RunCommit / VerifyReadBack
 // (src/session.cpp), RunCommands (src/protocol/d4session.cpp), the write-key
-// helpers (src/protocol/executor.cpp) and the write-path checks of
-// src/database.cpp from RxNaison/Epson-Waste-Reset v1.6.0 (Apache-2.0).
+// helpers (src/protocol/executor.cpp), the JIG write session
+// (src/protocol/jig.cpp) and the write-path checks of src/database.cpp from
+// RxNaison/Epson-Waste-Reset v1.6.1 (Apache-2.0).
 //
 // resetWastePads() writes nothing unless its confirm callback resolves true.
 
-import { D4Session, readPrinter, addressesToRead, printable, sleep } from './ewr-core.js';
+import {
+  D4Session, readPrinter, addressesToRead, printable, sleep,
+  enterJig, leaveJig, jigExchange, jigReadPacket, parseJigReadReply, JIG_TIMING,
+} from './ewr-core.js';
 
 const CMD_EEPROM_WRITE = 0x42;
 const PIPE = 0x7c;
@@ -209,6 +213,67 @@ async function runWrites(transport, model, writes, log, onProgress, opts = {}) {
   }
 }
 
+// "JGPS" 06 00, the read packet's five address/count bytes, then the value.
+export function jigWritePacket(address, value) {
+  return [0x4a, 0x47, 0x50, 0x53, 0x06, 0x00, (address >> 8) & 0xff, address & 0xff, 0x00, 0x01, 0x00, value & 0xff];
+}
+
+// One JIG write session (upstream jig::RunWriteSession). The printer answers no
+// JIG write, so each byte is read back as it's written, up to three times.
+// Nothing goes out until a JIG read has answered: a printer that didn't enter
+// JIG mode would take the writes as print data. Same result shape as runWrites.
+async function runJigWrites(transport, model, writes, log, onProgress) {
+  const result = { verified: 0, total: writes.length, alternateKeyUsed: false, rejected: 0, error: null };
+  if (!writes.length) { result.error = 'A JIG write session was handed no writes; nothing was sent.'; return result; }
+  const e = await enterJig(transport, log);
+  if (!e.entered) { result.error = `Handshake failed before writing: ${e.error}`; return result; }
+  try {
+    const probe = await jigExchange(transport, log, jigReadPacket(writes[0].addr), 'read', JIG_TIMING.ackMs);
+    if (!probe.sent || parseJigReadReply(probe.reply) === null) {
+      result.error = probe.sent
+        ? 'The printer did not answer a JIG read: it does not seem to take JIG mode. Nothing was written.'
+        : 'Transport failure during the JIG read before the writes. Nothing was written.';
+      return result;
+    }
+    for (let i = 0; i < writes.length; i++) {
+      const w = writes[i];
+      const target = `0x${w.addr.toString(16).toUpperCase().padStart(4, '0')} <- 0x${w.value.toString(16).toUpperCase().padStart(2, '0')}`;
+      onProgress(i, writes.length, w);
+      let verified = false, lastRead = null;
+      for (let attempt = 1; attempt <= JIG_TIMING.attempts && !verified; attempt++) {
+        if (attempt > 1) {
+          log('warn', `Write ${i + 1}/${writes.length} (${target}): retrying (attempt ${attempt}/${JIG_TIMING.attempts})...`);
+          await sleep(JIG_TIMING.retryDelayMs);
+        }
+        // Nothing answers a write; anything that does arrive goes to the trace.
+        const wr = await jigExchange(transport, log, jigWritePacket(w.addr, w.value), 'write', JIG_TIMING.drainMs);
+        if (!wr.sent) { result.error = `Transport failure during JIG write ${i + 1}`; return result; }
+        const rb = await jigExchange(transport, log, jigReadPacket(w.addr), 'read back', JIG_TIMING.ackMs);
+        if (!rb.sent) { result.error = `Transport failure during JIG write ${i + 1}`; return result; }
+        const v = parseJigReadReply(rb.reply);
+        if (v !== null) { lastRead = v; verified = v === w.value; }
+        if (!verified) log('trace', `[WARNING] JIG write ${target}: ${v === null ? 'the read-back went unanswered' : 'it reads back another value'}`);
+      }
+      if (!verified) {
+        const found = lastRead === null ? 'its read-back went unanswered' : `it reads back 0x${lastRead.toString(16).toUpperCase().padStart(2, '0')}`;
+        result.error = `EEPROM write not confirmed after ${JIG_TIMING.attempts} attempts (write ${i + 1}, ${target}): ${found}.`;
+        return result;
+      }
+      result.verified++;
+      log('info', `Write ${i + 1}/${writes.length}: EEPROM ${target} verified by read-back (JIG).`);
+    }
+    onProgress(writes.length, writes.length);
+    return result;
+  } finally {
+    await leaveJig(transport, log).catch(() => {});
+  }
+}
+
+// Keyed or JIG, whichever this model takes.
+const writeBatch = (transport, model, writes, log, onProgress, opts) => (model.jig
+  ? runJigWrites(transport, model, writes, log, onProgress)
+  : runWrites(transport, model, writes, log, onProgress, opts));
+
 // Commit: re-mask the flag byte(s) so the firmware keeps the new values
 // across a power cycle. Returns true/false, or null when the model has none.
 async function runCommit(transport, model, log, opts) {
@@ -228,7 +293,7 @@ async function runCommit(transport, model, log, opts) {
   }
   if (!readable) { log('warn', 'Commit step skipped: the flag byte could not be read.'); return false; }
   if (!commitWrites.length) { log('info', 'Commit step: the flag byte already holds the committed value.'); return true; }
-  const r = await runWrites(transport, model, commitWrites, log, () => {}, opts);
+  const r = await writeBatch(transport, model, commitWrites, log, () => {}, opts);
   log(r.error ? 'warn' : 'info', r.error ? `Commit step did not complete: ${r.error}` : 'Commit step confirmed by the printer.');
   return !r.error;
 }
@@ -291,8 +356,10 @@ export async function resetWastePads(transport, model, handlers, log, onProgress
     out.error = `None of ${model.name}'s reset addresses can be written: they lie beyond its memory or its address field. Nothing was sent.`;
     return out;
   }
-  if (!model.rkey || !model.wkey) { out.phase = 'not_supported'; out.error = `${model.name} has no read/write key in the database. Nothing was sent.`; return out; }
-  writeKeyBytes(model.wkey);
+  if (!model.jig) {
+    if (!model.rkey || !model.wkey) { out.phase = 'not_supported'; out.error = `${model.name} has no read/write key in the database. Nothing was sent.`; return out; }
+    writeKeyBytes(model.wkey);
+  }
 
   // Model gate: one model's values in another printer's EEPROM is the mistake
   // worth preventing. A printer that names nothing can't contradict.
@@ -319,7 +386,9 @@ export async function resetWastePads(transport, model, handlers, log, onProgress
   }
   if (writes.every((w) => out.before.values.get(w.addr) === null)) {
     out.phase = 'not_supported';
-    out.error = 'The printer refused every EEPROM read, so the reset could not be verified. Nothing was written.';
+    out.error = model.jig && out.before.error
+      ? `${out.before.error} Nothing was written.`
+      : 'The printer refused every EEPROM read, so the reset could not be verified. Nothing was written.';
     return out;
   }
 
@@ -355,7 +424,7 @@ export async function resetWastePads(transport, model, handlers, log, onProgress
 
   // ---- Writes.
   log('info', `Writing ${writes.length} EEPROM bytes...`);
-  out.writes = await runWrites(transport, model, writes, log, (i, n) => onProgress('write', i, n));
+  out.writes = await writeBatch(transport, model, writes, log, (i, n) => onProgress('write', i, n));
   out.alternateKeyUsed = out.writes.alternateKeyUsed;
   if (out.alternateKeyUsed) reportAlternateKey();
   if (out.writes.error) { out.phase = 'write_failed'; out.error = out.writes.error; return out; }
@@ -404,8 +473,9 @@ export async function resetWastePads(transport, model, handlers, log, onProgress
 
   const v = out.verification;
   if (v.mismatches > 0) {
-    out.error = `The printer acknowledged the writes, but ${v.mismatches} byte(s) read back without their reset value.`;
-    if (v.unchanged === v.mismatches && !primaryKeyTaken)
+    out.error = `${model.jig ? 'Every write read back as written in its session, but' : 'The printer acknowledged the writes, but'} ${v.mismatches} byte(s) read back without their reset value.`;
+    // A JIG write has no key to blame.
+    if (v.unchanged === v.mismatches && !primaryKeyTaken && !model.jig)
       out.error += triedAlternateKey && hasAlternateKey(model)
         ? ' They kept their old values with both of the database\'s write keywords for this model: neither is this printer\'s, or its firmware takes no EEPROM writes.'
         : ' They kept their old values, which is how some printers answer a write key that is not theirs: the database\'s key for this model may not be this printer\'s.';

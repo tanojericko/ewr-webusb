@@ -12,6 +12,7 @@
 
 import {
   D4Session, readPrinter, parseStatus, findPlainStatus, counterSpecs, evaluateCounter, printable, sleep, hex,
+  LEAVE_PACKET_MODE,
 } from './ewr-core.js';
 
 const CMD_CLEAN = 0x84;
@@ -42,7 +43,7 @@ export function factoryCommand(rkey, action, payload) {
 
 // ESC/P2 remote mode: maintenance commands taken as print data.
 // The EJL exit with five spaces: leaves IEEE 1284.4 packet mode.
-export const LEAVE_PACKET_MODE = [0x00, 0x00, 0x00, 0x1b, 0x01, ...ascii('@EJL 1284.4\n@EJL     \n')];
+export { LEAVE_PACKET_MODE }; // shared with the JIG session in ewr-core.js
 const ENTER_REMOTE = [0x1b, 0x40, 0x1b, 0x28, 0x52, 0x08, 0x00, 0x00, ...ascii('REMOTE1')]; // ESC @, ESC ( R 8 0 NUL "REMOTE1"
 const LEAVE_REMOTE = [0x1b, 0x00, 0x00, 0x00];
 
