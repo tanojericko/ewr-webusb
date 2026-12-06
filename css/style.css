@@ -1,34 +1,25 @@
 /* EWR WebUSB: "nozzle check sheet". The page reads like the printer's own test print: paper ground, ink
    rules, square corners, process colours (C M Y K) only as print marks, state colours only for meaning. */
 :root {
-  --paper: #ffffff; --sheet: #f5f5f3; --ink: #111111; --muted: #5f6670; --rule: #dedede; --rule-2: #c9c9c9;
-  --accent: var(--ink); --accent-text: #ffffff; --accent-soft: rgba(17, 17, 17, .06);
-  --ok: #147038; --ok-soft: rgba(20, 112, 56, .10); --warn: #8f5200; --warn-soft: rgba(143, 82, 0, .10);
-  --err: #c62828; --err-soft: rgba(198, 40, 40, .08);
-  --pc-c: #00a3e0; --pc-m: #e2007a; --pc-y: #ffd400; --pc-k: #111111; --focus: #e2007a;
-  --ink-black: #23262b; --float-shadow: .16;
+  /* One token list: light-dark() picks the light or dark value from the used color-scheme. */
+  --paper: light-dark(#ffffff, #121315); --sheet: light-dark(#f5f5f3, #1b1c1f); --ink: light-dark(#111111, #ededed);
+  --muted: light-dark(#5f6670, #9ba1a9); --rule: light-dark(#dedede, #2c2e33); --rule-2: light-dark(#c9c9c9, #3b3e44);
+  --accent: var(--ink); --accent-text: light-dark(#ffffff, #111111);
+  --accent-soft: light-dark(rgba(17, 17, 17, .06), rgba(237, 237, 237, .07));
+  --ok: light-dark(#147038, #4fd18b); --ok-soft: light-dark(rgba(20, 112, 56, .10), rgba(79, 209, 139, .12));
+  --warn: light-dark(#8f5200, #f0ad4e); --warn-soft: light-dark(rgba(143, 82, 0, .10), rgba(240, 173, 78, .12));
+  --err: light-dark(#c62828, #ff7a70); --err-soft: light-dark(rgba(198, 40, 40, .08), rgba(255, 122, 112, .12));
+  --pc-c: #00a3e0; --pc-m: #e2007a; --pc-y: #ffd400; --pc-k: light-dark(#111111, #ededed);
+  --focus: light-dark(#e2007a, #ff3d9a);
+  --ink-black: light-dark(#23262b, #3a3f47); --float-shadow: light-dark(rgba(0, 0, 0, .16), rgba(0, 0, 0, .55));
   --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
   /* legacy names still read by app.js and older rules */
   --bg: var(--paper); --panel: var(--paper); --panel-2: var(--sheet); --text: var(--ink); --line: var(--rule); --track: var(--rule); --code: var(--sheet);
-  color-scheme: light;
-}
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --paper: #121315; --sheet: #1b1c1f; --ink: #ededed; --muted: #9ba1a9; --rule: #2c2e33; --rule-2: #3b3e44;
-    --accent-text: #111111; --accent-soft: rgba(237, 237, 237, .07);
-    --ok: #4fd18b; --ok-soft: rgba(79, 209, 139, .12); --warn: #f0ad4e; --warn-soft: rgba(240, 173, 78, .12);
-    --err: #ff7a70; --err-soft: rgba(255, 122, 112, .12);
-    --pc-k: #ededed; --focus: #ff3d9a; --ink-black: #3a3f47; --float-shadow: .55;
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --paper: #121315; --sheet: #1b1c1f; --ink: #ededed; --muted: #9ba1a9; --rule: #2c2e33; --rule-2: #3b3e44;
-  --accent-text: #111111; --accent-soft: rgba(237, 237, 237, .07);
-  --ok: #4fd18b; --ok-soft: rgba(79, 209, 139, .12); --warn: #f0ad4e; --warn-soft: rgba(240, 173, 78, .12);
-  --err: #ff7a70; --err-soft: rgba(255, 122, 112, .12);
-  --pc-k: #ededed; --focus: #ff3d9a; --ink-black: #3a3f47; --float-shadow: .55;
-  color-scheme: dark;
+  /* Follows the OS. The theme toggle pins a scheme through <meta name="color-scheme">, mapped here,
+     because a color-scheme in CSS overrides the meta. */
+  color-scheme: light dark;
+  &:has(> head > meta[name="color-scheme"][content="light"]) { color-scheme: light; }
+  &:has(> head > meta[name="color-scheme"][content="dark"]) { color-scheme: dark; }
 }
 
 * { box-sizing: border-box; }
@@ -101,6 +92,13 @@ button.secondary { background: transparent; color: var(--ink); }
 button.secondary:hover:not(:disabled) { background: var(--accent-soft); }
 button.ghost { background: transparent; border-color: var(--rule-2); color: var(--ink); font-weight: 600; padding: 6px 11px; font-size: 13.5px; }
 button.ghost:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--ink); }
+/* Copy feedback: a small tip above the button. Shown with opacity, not display, so it stays a live region. */
+.copy { position: relative; display: inline-flex; }
+.copy .tip { position: absolute; bottom: calc(100% + 6px); left: 50%; translate: -50% 0; white-space: nowrap; pointer-events: none;
+  font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 3px; background: var(--ink); color: var(--paper);
+  opacity: 0; transition: opacity .15s; }
+.copy .tip:not(:empty) { opacity: 1; }
+.copy .tip.bad { background: var(--err); color: #ffffff; }
 button.danger { background: var(--err); border-color: var(--err); color: var(--accent-text); }
 button.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--err) 85%, #000); }
 button.danger-outline { background: transparent; border-color: var(--err); color: var(--err); }
@@ -259,7 +257,9 @@ dialog::before { content: ""; position: absolute; top: 0; left: 0; right: 0; hei
 dialog::backdrop { background: rgba(8, 10, 14, .55); overflow: hidden; overscroll-behavior: contain; }
 /* Scrolling inside a dialog or over its backdrop must not scroll the page behind it. */
 dialog:modal { overscroll-behavior: contain; }
-dialog h2 { font-size: 19px; margin: 0 0 12px; letter-spacing: -.01em; text-transform: none; }
+dialog h1 { font-size: 19px; font-weight: 800; margin: 0 0 12px; letter-spacing: -.01em; text-transform: none; }
+/* Dialog subheadings are h2 under the h1 title, drawn like the page h3 labels. */
+dialog h2 { font-size: 12px; margin: 18px 0 8px; color: var(--muted); }
 dialog label.chk { color: var(--ink); }
 .intro-lead { margin: 0 0 12px; }
 .risks { margin: 0; padding-left: 20px; font-size: 14px; } .risks li { margin: 0 0 9px; } .risks li::marker { color: var(--warn); }
@@ -267,7 +267,7 @@ dialog label.chk { color: var(--ink); }
 .dlg-foot { position: sticky; bottom: -22px; margin: 8px -22px -22px; padding: 12px 22px 22px; background: var(--paper); border-top: 1.5px solid var(--ink); }
 .intro-ack { align-items: flex-start; margin-top: 0; padding: 10px 12px; border: 1.5px solid var(--ink); border-radius: 2px; width: 100%; box-sizing: border-box; }
 .intro-ack input { margin-top: 3px; }
-#intro h3 { margin-top: 16px; }
+#intro h2 { margin-top: 16px; }
 .platforms { display: grid; gap: 0; margin-bottom: 10px; padding-top: 4px; border-top: 1px solid var(--rule); }
 .platform { border-bottom: 1px solid var(--rule); font-size: 13.5px; }
 .platform p { margin: 0; padding: 0 2px 12px; color: var(--muted); }
@@ -285,7 +285,7 @@ dialog label.chk { color: var(--ink); }
 .platform.mine p { color: var(--ink); } .platform.mine .you { display: inline-block; }
 #intro { max-height: calc(100dvh - 32px); }
 .compat-why { margin: 0 0 4px; color: var(--muted); }
-#compat h3 { margin-top: 16px; }
+#compat h2 { margin-top: 16px; }
 .browsers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .browser { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 14px 8px; border: 1.5px solid var(--rule-2);
   border-radius: 2px; color: var(--ink); text-decoration: none; transition: border-color .15s; }
@@ -301,7 +301,7 @@ dialog label.chk { color: var(--ink); }
      and the page gets matching bottom padding (--steps-h, set in app.js) so nothing hides behind it. */
   .steps-card { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 6;
     max-width: 720px; margin: 0 auto; padding: 0 10px 9px; border: 1.5px solid var(--ink); border-radius: 3px; background: var(--paper);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, var(--float-shadow)), 0 2px 6px rgba(0, 0, 0, .08); }
+    box-shadow: 0 10px 30px var(--float-shadow), 0 2px 6px rgba(0, 0, 0, .08); }
   .steps-card .steps li { margin-top: -1.5px; }
   body { padding-bottom: calc(var(--steps-h, 72px) + 24px + env(safe-area-inset-bottom)); }
   .steps li { justify-items: center; text-align: center; font-size: 12px; line-height: 1.25; }

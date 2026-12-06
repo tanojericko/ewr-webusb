@@ -76,23 +76,21 @@ function updateChrome() {
 new ResizeObserver(([e]) => document.documentElement.style.setProperty('--steps-h', `${e.borderBoxSize[0].blockSize}px`))
   .observe(document.querySelector('.steps-card'));
 
-// Theme: follows the OS unless the viewer picked one. The inline script in <head> applies a saved
-// choice before first paint; this keeps the toggle, the <meta name="color-scheme"> and other tabs in sync.
+// Theme: follows the OS unless the viewer picked one. The choice lives in <meta name="color-scheme">
+// ("light dark" = follow the OS), which the CSS maps to color-scheme. The inline script in <head> applies a
+// saved choice before first paint; this keeps the toggle, the meta and other tabs in sync.
 (function initTheme() {
   const KEY = 'ewr-theme';
   const meta = document.querySelector('meta[name="color-scheme"]');
   const sysDark = matchMedia('(prefers-color-scheme: dark)');
-  const apply = (t) => {
-    if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
-    else delete document.documentElement.dataset.theme;
-    meta.content = document.documentElement.dataset.theme || 'light dark';
-  };
+  const pinned = () => (meta.content === 'light' || meta.content === 'dark' ? meta.content : null);
+  const apply = (t) => { meta.content = t === 'light' || t === 'dark' ? t : 'light dark'; };
   let saved = null;
   try { saved = localStorage.getItem(KEY); } catch { /* storage blocked */ }
   apply(saved);
   $('theme').addEventListener('click', () => {
     const sys = sysDark.matches ? 'dark' : 'light';
-    const next = (document.documentElement.dataset.theme || sys) === 'dark' ? 'light' : 'dark';
+    const next = (pinned() || sys) === 'dark' ? 'light' : 'dark';
     // Flipping back to what the OS shows undoes the override, so the page follows the OS again.
     const store = next === sys ? null : next;
     apply(store);
@@ -289,7 +287,19 @@ function log(level, msg) {
 $('trace').addEventListener('change', (e) => {
   for (const el of $('log').querySelectorAll('.l-trace')) el.classList.toggle('hidden', !e.target.checked);
 });
-$('copylog').addEventListener('click', () => navigator.clipboard.writeText(logLines.join('\n')));
+// The tip is both the visible feedback and the live region, so sighted and screen reader users get the
+// same message. The clipboard can refuse the write, so a failure shows too.
+let copyTimer;
+$('copylog').addEventListener('click', async () => {
+  const tip = $('copylog-tip');
+  let ok = true;
+  try { await navigator.clipboard.writeText(logLines.join('\n')); } catch { ok = false; }
+  clearTimeout(copyTimer);
+  tip.textContent = '';
+  tip.classList.toggle('bad', !ok);
+  requestAnimationFrame(() => { tip.textContent = ok ? 'Copied' : 'Copy failed'; });
+  copyTimer = setTimeout(() => { tip.textContent = ''; }, 2000);
+});
 $('clearlog').addEventListener('click', () => { logLines.length = 0; $('log').textContent = ''; });
 
 // ------------------------------------------------------------------ database
