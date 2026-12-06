@@ -667,6 +667,24 @@ function askDialog({ title, html, okLabel, danger = false, checkText = null }) {
   });
 }
 
+// The database's counter keys in a person's words (upstream cli/maintenance.cpp, InfoCounterLabel).
+// Any other key reads as its own words, minus "_counter": "total_print_cd_r_counter" -> "Total print cd r".
+const INFO_LABELS = {
+  total_print_page_counter: 'Pages printed',
+  total_print_pass_counter: 'Print passes',
+  total_print_page_counter_duplex: 'Pages printed, both sides',
+  total_scan_counter: 'Pages scanned',
+  total_scan_counter_adf: 'Pages scanned from the feeder',
+  manual_cleaning_counter: 'Head cleanings (manual)',
+  timer_cleaning_counter: 'Head cleanings (automatic)',
+  power_cleaning_counter: 'Power cleanings',
+  ink_replacement_cleaning_counter: 'Cleanings after an ink change',
+  maintenance_box_replacement_counter: 'Maintenance box changes',
+  total_print_cd_r_counter: 'CDs/DVDs printed',
+  maintenance_required_level_main: "Main pad's trip level",
+  maintenance_required_level_platen: "Borderless pad's trip level",
+};
+
 function renderResults(model, res) {
   const out = [];
   if (res.error) out.push(`<div class="note err">${esc(res.error)}</div>`);
@@ -674,7 +692,7 @@ function renderResults(model, res) {
   // Status, inks and pad gauges have their own cards (renderStatus / renderInks / renderGauges).
   if (res.handshake) {
     if (res.info && (res.info.counters.length || res.info.fatal.length)) {
-      const label = (k) => k.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
+      const label = (k) => INFO_LABELS[k] || k.replace('_counter', '').replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase());
       const counters = res.info.counters.map((c) => `<dt>${esc(label(c.key))}</dt><dd>${c.value === null ? '<span class="muted">not read</span>' : c.value.toLocaleString()}</dd>`).join('');
       // Slot 1 is the most recent; code 0 means nothing was logged there.
       const kinds = [...new Set(res.info.fatal.map((f) => f.kind))];

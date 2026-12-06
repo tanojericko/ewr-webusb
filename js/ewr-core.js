@@ -1,7 +1,7 @@
 // ewr-core.js - WebUSB port of the Epson Waste Reset (EWR) protocol layers:
 // IEEE 1284.4 (D4) session and EPSON-CTRL status / EEPROM read.
 //
-// Ported from RxNaison/Epson-Waste-Reset v1.6.1 (Apache-2.0):
+// Ported from RxNaison/Epson-Waste-Reset v1.6.2 (Apache-2.0):
 // src/protocol/d4session.cpp, src/protocol/replies.cpp, src/database.cpp,
 // src/info.cpp, and the read side of src/protocol/jig.cpp.
 //

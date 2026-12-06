@@ -4,7 +4,7 @@
 // (src/session.cpp), RunCommands (src/protocol/d4session.cpp), the write-key
 // helpers (src/protocol/executor.cpp), the JIG write session
 // (src/protocol/jig.cpp) and the write-path checks of src/database.cpp from
-// RxNaison/Epson-Waste-Reset v1.6.1 (Apache-2.0).
+// RxNaison/Epson-Waste-Reset v1.6.2 (Apache-2.0).
 //
 // resetWastePads() writes nothing unless its confirm callback resolves true.
 
