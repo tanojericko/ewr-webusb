@@ -35,10 +35,8 @@ code, .mono { font-family: var(--mono); font-size: 13px; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 select:focus-visible, input:focus-visible { outline-offset: 1px; }
 
-/* ---------- top bar: the CMYK bar strip crowns the sheet */
+/* ---------- top bar */
 .topbar { position: sticky; top: 0; z-index: 5; background: var(--paper); border-bottom: 1.5px solid var(--ink); }
-.topbar::before { content: ""; display: block; height: 6px;
-  background: linear-gradient(90deg, var(--pc-c) 0 25%, var(--pc-m) 25% 50%, var(--pc-y) 50% 75%, var(--pc-k) 75%); }
 .topbar-in { max-width: 1240px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .brand svg { flex: none; }
@@ -251,7 +249,7 @@ footer a, footer .nw { white-space: nowrap; }
 
 /* ---------- dialogs */
 dialog { border: 1.5px solid var(--ink); border-radius: 3px; background: var(--paper); color: var(--ink); width: min(580px, calc(100vw - 32px)); box-sizing: border-box; padding: 28px 22px 22px; box-shadow: 0 10px 24px rgba(0, 0, 0, .25); }
-/* The CMYK strip tops every dialog, as on the page. */
+/* The CMYK strip tops every dialog. */
 dialog::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 6px;
   background: linear-gradient(90deg, var(--pc-c) 0 25%, var(--pc-m) 25% 50%, var(--pc-y) 50% 75%, var(--pc-k) 75%); }
 dialog::backdrop { background: rgba(8, 10, 14, .55); overflow: hidden; overscroll-behavior: contain; }
