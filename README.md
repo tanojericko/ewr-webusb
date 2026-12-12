@@ -47,8 +47,10 @@ Both tools need 64-bit Windows 10 (version 2004) or Windows 11.
 
 ### Android
 
-No setup is necessary. You need a phone with USB OTG and an OTG adapter or cable.
+You need a phone with USB OTG and an OTG adapter or cable.
 The adapter or cable goes from USB-C or micro-USB to the USB-B port of the printer.
+Some phones keep OTG turned off. If the page does not find the printer, turn on **OTG** in Settings.
+To find the switch, search Settings for "OTG".
 
 ### Linux
 
