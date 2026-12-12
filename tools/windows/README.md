@@ -43,6 +43,10 @@ With VS 2022, drop `/p:PlatformToolset=v142`.
 - **Enable** finds Epson (VID `04B8`) interfaces whose driver is `usbprint`, asks which one if there are several,
   then runs `wdi-simple` for that VID/PID/interface with driver type 0 (WinUSB). The driver package is named
   `ewr_winusb.inf` so Restore can recognise it later.
+- **Printers that also scan** (for example the L5290) come with Epson's own WinUSB drivers on the scanner and
+  "EPSON Utility" interfaces. Enable leaves those alone and switches only the printer interface (`usbprint`).
+  It counts the switch as done only when the printer interface shows the driver it installed
+  ("EWR WinUSB (Epson …)"), not when any Epson interface is on WinUSB.
 - **Restore** finds Epson interfaces on WinUSB. It removes the driver package with
   `pnputil /delete-driver oemNN.inf /uninstall /force`, removes the device node, then runs `pnputil /scan-devices`.
   This has to delete the package: it matches the printer's exact hardware ID, which Windows ranks above

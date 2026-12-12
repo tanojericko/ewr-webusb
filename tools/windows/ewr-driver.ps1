@@ -98,18 +98,30 @@ if ($Mode -eq 'Enable') {
   $devices = @(Get-EpsonUsbDevices)
   Show-Devices $devices
 
-  $already = @($devices | Where-Object { $_.Service -eq 'WinUSB' })
-  if ($already.Count -gt 0) {
-    Write-Host 'An Epson interface already uses WinUSB (shown above). Try the web page first;' -ForegroundColor Yellow
-    Write-Host 'if it still cannot claim the printer, run restore-printing.cmd and then this again.'
-    Exit-Script 0
-  }
-
+  # Printers that also scan (L5290 and similar) come with Epson's own WinUSB drivers on their
+  # scanner and "EPSON Utility" interfaces. Those stay as they are: only the printer
+  # interface (usbprint) is switched, and only a driver this script installed counts as done.
   $candidates = @($devices | Where-Object { $_.Service -eq 'usbprint' })
+  $ours = @($devices | Where-Object { $_.Service -eq 'WinUSB' -and $_.Name -like 'EWR WinUSB*' })
+  $others = @($devices | Where-Object { $_.Service -eq 'WinUSB' -and $_.Name -notlike 'EWR WinUSB*' })
+
   if ($candidates.Count -eq 0) {
+    if ($ours.Count -gt 0) {
+      Write-Host 'The printer interface already uses WinUSB from this tool (shown above). Try the web page first.' -ForegroundColor Yellow
+      Write-Host 'If it still cannot open the printer, run restore-printing.cmd and then this again.'
+      Exit-Script 0
+    }
     Write-Host "No Epson interface using Windows' USB printer driver (usbprint) was found." -ForegroundColor Red
+    if ($others.Count -gt 0) {
+      Write-Host 'The WinUSB interfaces shown above were not set up by this tool. They are probably the scanner'
+      Write-Host "and utility drivers from Epson's own software, and this tool leaves them alone."
+    }
     Write-Host 'Is the printer plugged in by USB and switched on?'
     Exit-Script 1
+  }
+
+  if ($others.Count -gt 0) {
+    Write-Host "Other Epson interfaces already use WinUSB (Epson's scanner or utility drivers). They stay as they are."
   }
 
   $target = $candidates[0]
@@ -190,6 +202,8 @@ if ($Mode -eq 'Restore') {
     # Only remove what this script installed without asking; confirm anything else.
     if ($original -ne $EwrInfName) {
       Write-Host '  This WinUSB driver was not installed by enable-ewr.cmd (Zadig, Device Manager, or Epson itself).' -ForegroundColor Yellow
+      Write-Host '  On printers that also scan, Epson installs WinUSB for the scanner and "EPSON Utility" interfaces.'
+      Write-Host '  Removing one of those can stop scanning or the Epson utility. Answer N unless you set it up yourself.'
       $ok = Read-Host '  Remove it and give the interface back to Windows? (y/N)'
       if ($ok -notmatch '^[yY]') { Write-Host '  Skipped.'; continue }
     }
