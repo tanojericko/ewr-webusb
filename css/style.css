@@ -41,7 +41,6 @@ select:focus-visible, input:focus-visible { outline-offset: 1px; }
 .topbar-in { max-width: 1240px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .brand svg { flex: none; }
-.brand svg rect { rx: 2px; }
 .brand .title { font-weight: 800; font-size: 16px; letter-spacing: -.01em; white-space: nowrap; }
 .brand .tag { color: var(--muted); font-size: 12px; white-space: nowrap; }
 .beta { font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; padding: 1px 6px; border: 1.5px solid var(--warn); color: var(--warn); }
