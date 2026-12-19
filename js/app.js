@@ -556,12 +556,21 @@ $('reset').addEventListener('click', async () => {
         html: `<p>${esc(b.explanation)}</p><p>Continuing anyway usually gets the write refused, and can leave it half done.</p>`,
         okLabel: 'Continue anyway', danger: true,
       }),
-      confirm: ({ writes, before }) => askDialog({
-        title: `Reset waste pads on ${model.name}?`,
-        html: confirmHtml(model, writes, before),
-        okLabel: `Write ${writes.length} bytes`, danger: true,
-        checkText: 'I understand this changes the printer\'s EEPROM, and that the physical pads are not emptied.',
-      }),
+      confirm: async ({ writes, before }) => {
+        const ok = await askDialog({
+          title: `Reset waste pads on ${model.name}?`,
+          html: confirmHtml(model, writes, before),
+          okLabel: `Write ${writes.length} bytes`, danger: true,
+          checkText: 'I understand this changes the printer\'s EEPROM, and that the physical pads are not emptied.',
+        });
+        // Save the old values after the yes and before the first write (as upstream EWR does),
+        // so a tab that closes mid-reset still leaves the backup behind.
+        if (ok) {
+          downloadBackup(model, { before, plan: writes });
+          log('info', 'Backup of the old values downloaded before the first write.');
+        }
+        return ok;
+      },
     }, log, (stage, i, n) => {
       $('resetprogress').textContent = i < n ? `${stageText[stage]} ${i + 1}/${n}…` : '';
     });
@@ -597,7 +606,7 @@ function confirmHtml(model, writes, before) {
     <details style="margin:10px 0"><summary>The ${writes.length} EEPROM writes</summary>
       <div class="tablewrap"><table><thead><tr><th>Address</th><th>Now</th><th>New</th><th>Group</th></tr></thead><tbody>${rows}</tbody></table></div>
     </details>
-    <div class="note">A backup of the current values is offered for download after the reset.
+    <div class="note">Pressing <b>Write</b> first downloads a backup of the current values, then writes.
       The counter tracks how much ink went into the pads. Resetting it doesn't empty them: a printer near 100% has soaked pads that can leak.</div>`;
 }
 
@@ -634,10 +643,10 @@ function renderReset(model, out) {
     const btn = document.createElement('button');
     btn.className = 'secondary';
     btn.style.marginTop = '12px';
-    btn.textContent = 'Download backup of the old values';
+    // After a confirmed reset the backup was already saved at the confirmation; this one adds the new values.
+    btn.textContent = out.writes ? 'Download backup again (old and new values)' : 'Download backup of the current values';
     btn.addEventListener('click', () => downloadBackup(model, out));
     $('resetresults').appendChild(btn);
-    if (out.writes && out.writes.verified) downloadBackup(model, out); // save it automatically once something was written
   }
 }
 

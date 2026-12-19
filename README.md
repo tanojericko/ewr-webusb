@@ -6,7 +6,7 @@ It works in Chrome, Edge and Opera, and in any other browser with WebUSB.
 
 - **Reading is safe.** A read of the counters, ink levels and status writes nothing.
 - **A reset asks first.** It shows every byte that it will write and writes only after you accept.
-  Then it reads back each byte and downloads a backup of the old values.
+  Before the first write, it downloads a backup of the old values. After the writes, it reads back each byte.
 - **Maintenance:** nozzle check, head cleaning and power cleaning.
 - **Tested on** Epson L120 and L3210, on Windows and Android. Every function works on both.
 

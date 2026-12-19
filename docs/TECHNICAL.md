@@ -36,6 +36,9 @@ To see every packet, turn on *USB trace* in the log.
   gives the same numbers as the old file read the old way. The resets and pad counters do not change.
 - **EP-812A (#75).** This is a new database entry. It resets with the keys of the XP-970 entry and the
   EP-80xA layout.
+- **Backup before the first write.** Upstream EWR saves its backup after the confirmation and before the
+  first write. The page now does the same. If the tab closes during a reset, the backup of the old values
+  is already saved. The results screen offers a second backup with the old and new values.
 
 ## Ported from upstream 1.6.2
 
