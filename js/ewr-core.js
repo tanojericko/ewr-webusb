@@ -1,7 +1,7 @@
 // ewr-core.js - WebUSB port of the Epson Waste Reset (EWR) protocol layers:
 // IEEE 1284.4 (D4) session and EPSON-CTRL status / EEPROM read.
 //
-// Ported from RxNaison/Epson-Waste-Reset v1.6.2 (Apache-2.0):
+// Ported from RxNaison/Epson-Waste-Reset v1.6.2 + main bdc030c (Apache-2.0):
 // src/protocol/d4session.cpp, src/protocol/replies.cpp, src/database.cpp,
 // src/info.cpp, and the read side of src/protocol/jig.cpp.
 //
@@ -882,24 +882,23 @@ export function infoAddresses(model, haveSerial) {
   return [...set].filter((a) => a <= model.mem_high && !(model.rlen === 1 && a > 0xff)).sort((a, b) => a - b);
 }
 
-// Big-endian over `addresses` (first = most significant byte), or null if any is missing.
-// The database's report / first_use / fatal lists are written most significant first:
-// 1766 of 1865 multi-byte report lists run high address -> low ([755, 754, 753, 752]),
-// all 2060 fatal lists do, and lists like [475, 474, 472, 473] only make sense by position.
-// Upstream 1.6.0 (info.cpp) reads them little-endian, which on a real L5598 gave
-// 245,366,784 pages (0x0EA00000); read this way the same bytes say 40,974 (0xA00E).
-// Pad counter `bytes` are a different field and stay little-endian (confirmed on an L3210).
-function bigEndian(addresses, values) {
+// Little-endian over `addresses` (first = least significant byte), or null if any is missing.
+// Every byte list in the database reads lowest byte first, the pad counters' `bytes` included.
+// Until upstream bdc030c (#84) the report / first_use / fatal lists were stored the other way
+// round (copied from ez-reset as listed) and this page read them highest byte first; upstream
+// reversed them in database.json, so a lowest-first read now gives the same, correct values
+// (an EP-711A's print pass counter: 487,413, not 4,117,694,208).
+function littleEndian(addresses, values) {
   let v = 0;
-  for (const a of addresses) {
-    const raw = values.get(a);
+  for (let i = addresses.length - 1; i >= 0; i--) {
+    const raw = values.get(addresses[i]);
     if (raw === null || raw === undefined) return null;
     v = v * 256 + raw;
   }
   return v;
 }
 
-// upstream info::Read, decoded from values already read (byte order: see bigEndian).
+// upstream info::Read, decoded from values already read (byte order: see littleEndian).
 export function decodeInfo(model, values, statusSerial) {
   const s = infoSpec(model);
   const info = { serial: statusSerial || '', serialSource: statusSerial ? 'status' : '', counters: [], firstUse: null, fatal: [] };
@@ -912,9 +911,9 @@ export function decodeInfo(model, values, statusSerial) {
     }
     if (whole && serial) { info.serial = serial; info.serialSource = 'eeprom'; }
   }
-  info.counters = s.report.map((r) => ({ key: r.key, value: bigEndian(r.addresses, values) }));
-  if (s.firstUse.length) info.firstUse = bigEndian(s.firstUse, values);
-  info.fatal = s.fatal.map((f) => ({ kind: f.kind, slot: f.slot, code: bigEndian(f.addresses, values) }));
+  info.counters = s.report.map((r) => ({ key: r.key, value: littleEndian(r.addresses, values) }));
+  if (s.firstUse.length) info.firstUse = littleEndian(s.firstUse, values);
+  info.fatal = s.fatal.map((f) => ({ kind: f.kind, slot: f.slot, code: littleEndian(f.addresses, values) }));
   return info;
 }
 

@@ -1,8 +1,8 @@
 # Technical notes
 
 Details behind [EWR WebUSB](../README.md). This is a port of
-[RxNaison/Epson-Waste-Reset](https://github.com/RxNaison/Epson-Waste-Reset) **v1.6.2** (commit `fc40252`).
-Earlier ports: `f9d4811` / v1.5.1, `662401c` / v1.6.0, `3aa1721` / v1.6.1, and `main` up to `ba02f8f`.
+[RxNaison/Epson-Waste-Reset](https://github.com/RxNaison/Epson-Waste-Reset) **v1.6.2** plus `main` up to `bdc030c`.
+Earlier ports: `f9d4811` / v1.5.1, `662401c` / v1.6.0, `3aa1721` / v1.6.1, `main` up to `ba02f8f`, and `fc40252` / v1.6.2.
 
 ## Files
 
@@ -26,6 +26,16 @@ Earlier ports: `f9d4811` / v1.5.1, `662401c` / v1.6.0, `3aa1721` / v1.6.1, and `
 
 These packets are byte for byte the same as upstream's L3210 USB capture (`models/L3210.c`).
 To see every packet, turn on *USB trace* in the log.
+
+## Ported from upstream main after 1.6.2
+
+- **Byte order of the info counters (#84).** Upstream reversed every `report`, `first_use` and `fatal` list in
+  the database. Now every byte list there reads lowest byte first, the same as the pad counters.
+  This page used to read those lists highest byte first, so it now reads them lowest byte first.
+  The values on the page do not change. A test compared all 1,451 models: the new file read the new way
+  gives the same numbers as the old file read the old way. The resets and pad counters do not change.
+- **EP-812A (#75).** This is a new database entry. It resets with the keys of the XP-970 entry and the
+  EP-80xA layout.
 
 ## Ported from upstream 1.6.2
 
@@ -88,12 +98,10 @@ To see every packet, turn on *USB trace* in the log.
   These come from the new `report`, `serial` and `fatal` fields of the database. The read sends `vi` last.
   Thus a printer that ignores `vi` cannot move any EEPROM reply out of order.
 
-  **Differs from upstream:** for these counters, the first-use date and the fatal error codes, the first listed
-  address is the *most* significant byte. Upstream 1.6.0 reads them least significant byte first.
-  For a real L5598, that gave 245,366,784 pages (`0x0EA00000`), not 40,974 (`0xA00E`).
-  The database lists almost all of them from high address to low (`[755, 754, 753, 752]`).
-  That is the same as little-endian memory read from the top down.
-  Pad counter bytes are a different field, and this change does not apply to them.
+  **Byte order:** the page read these lists highest byte first, because the database listed them from high
+  address to low (`[755, 754, 753, 752]`). Upstream 1.6.0 read them lowest byte first, which gave a real L5598
+  245,366,784 pages (`0x0EA00000`), not 40,974 (`0xA00E`). Upstream fixed the database in `bdc030c` (#84),
+  and the page now reads lowest byte first, the same as upstream (see above).
 
 Not ported: restore, range reads (`0x51`), key search, `--find-addresses`, network/SNMP.
 
